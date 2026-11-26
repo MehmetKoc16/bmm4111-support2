@@ -1,0 +1,12 @@
+# veri koddan indirilir, depoya konmaz
+data/
+# kişisel notlar (depoya girmez)
+notlar/
+# üretilen çıktılar
+ciktilar/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+.env
