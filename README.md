@@ -26,6 +26,8 @@ python -m pytest -q
 
 Hücreleri `araclar/defter.py` içinde düzenledikten sonra `python araclar/defter.py yaz` ile defteri yenileyin.
 
+**Sınıflandırma** · En sık sınıf baseline'ı, ANN ve Random Forest için pozitif sınıf F1'i eğitimde beş katlı tabakalı CV ile ölçülür. Son değerlendirme `ciktilar/siniflandirma_sonuclar.csv` dosyasına yazılır.
+
 ## Sızıntı önlemleri
 
 - Ortak özellik kümesinden iki hedef, kimlik, olay sonrası alanlar, yatış sırasında oluşan şüpheli alanlar ve maliyet türevleri çıkarılır.

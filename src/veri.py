@@ -55,6 +55,16 @@ def veri_yukle(yol="data/support2.csv"):
     return pd.read_csv(yol)
 
 
+def temizle(df):
+    """Geçersiz ortalama tansiyonları NaN yapıp kopyayı ve değişiklik sayısını döndürür."""
+    temiz = df.copy()
+    gecersiz = temiz["meanbp"].le(0)
+    # Yaşayan hastanın ortalama tansiyonu 0 olamaz. Sıfır, eksik değer kodu olabilir.
+    # Kural her satıra sabit uygulanır ve veriden öğrenilmez. Bölmeden önce sızıntı yaratmaz.
+    temiz["meanbp"] = temiz["meanbp"].mask(gecersiz, np.nan)
+    return temiz, int(gecersiz.sum())
+
+
 def ozellik_sutunlari(df):
     """Üç görevde de kullanılacak sütunları veri sırasıyla döndürür."""
     # Ödev kuralı gereği her iki hedef de bütün görevlerde özelliklerden çıkarılır.

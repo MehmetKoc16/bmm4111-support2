@@ -5,6 +5,8 @@ import json
 import os
 import sys
 import traceback
+import warnings
+from collections import Counter
 from pathlib import Path
 from time import perf_counter
 
@@ -67,6 +69,11 @@ eksik_fig = eksik_orani_grafigi(df)"""),
 display(aykiri_ozet(df, incelenen_sutunlar))
 kutu_fig = kutu_grafigi(df, incelenen_sutunlar)
 display(tutarsizlik_kontrolleri(df))"""),
+    ("md", """`temizle`, `meanbp ≤ 0` değerlerini eksik kabul eder. Yaşayan bir hastanın ortalama tansiyonu 0 olamaz ve sıfır eksik değer kodu olabilir. Kural her satıra sabit uygulanır ve veriden öğrenilmediği için bölmeden önce uygulanabilir."""),
+    ("code", """from src.veri import temizle
+
+df, degisen_meanbp = temizle(df)
+print(f"Eksik olarak işaretlenen meanbp değeri: {degisen_meanbp}")"""),
     ("md", """`sinif_dagilimi` ve `sinif_dagilimi_grafigi` hastane mortalitesini özetler. `maliyet_histogrami` ham maliyet için dolu kayıtları, log hedef için pozitif kayıtları kullanır."""),
     ("code", """display(sinif_dagilimi(df))
 sinif_fig = sinif_dagilimi_grafigi(df)
@@ -93,20 +100,67 @@ from src.veri import SINIF_HEDEF
 
 train_idx, test_idx = bol(df)
 train = df.loc[train_idx]
-test = df.loc[test_idx]
-for ad, parca in [("Eğitim", train), ("Test", test)]:
-    print(f"{ad}: {parca.shape}, hospdead=1 oranı %{100 * parca[SINIF_HEDEF].mean():.2f}")
+print(f"Eğitim: {len(train_idx)} satır, hospdead=1 oranı %{100 * train[SINIF_HEDEF].mean():.2f}")
+print(f"Test: {len(test_idx)} satır")
 
 sayisal, kategorik = tur_ayir(train, ozellikler)
 on_isleme = on_isleyici(sayisal, kategorik)
-X_train = on_isleme.fit_transform(train[ozellikler])
-X_test = on_isleme.transform(test[ozellikler])
+X_train_ornek = on_isleme.fit_transform(train[ozellikler])
 atici = on_isleme.named_steps["eksik_sutun_atici"]
 print("Eğitimde %40'tan fazla eksik olduğu için atılan sütunlar:", atici.atilan_sutunlar_)
-print(f"Ön işleme sonrası eğitim boyutu {X_train.shape}, test boyutu {X_test.shape}")"""),
+print(f"Ön işleme örneğinde eğitim boyutu: {X_train_ornek.shape}")"""),
     ("md", """## 6. Sınıflandırma
 
-Sonraki adımda."""),
+### 6.1. Problem ve ölçüt
+
+Bir gözlem bir hasta yatışıdır. X, 36 ortak özelliği içerir. y, iki kategori belirten `hospdead` etiketidir (0 yaşadı, 1 hastanede öldü).
+
+Birincil ölçüt pozitif sınıfın (`hospdead=1`) F1 skorudur. Sınıflar yaklaşık %74/%26 oranındadır. Her yatış için “yaşadı” tahmini yaklaşık %74 accuracy verir ve hiçbir ölümü yakalayamaz. Ayrıca macro F1 raporlanır."""),
+    ("md", """### 6.2. Çapraz doğrulama
+
+Eğitim kümesi `StratifiedKFold` ile beş tabakalı kata ayrılır (`shuffle=True`, `random_state=42`). ANN ve Random Forest ön işlemeyi her katın eğitim parçasında `Pipeline` içinde öğrenir. ANN erken durdurma için kendi eğitim parçasının %10'unu iç doğrulamaya ayırır. CV F1, katın dış doğrulama parçasında ölçülür."""),
+    ("md", """### 6.3. Model ve ayar seçimi
+
+`GridSearchCV`, en sık sınıfı tahmin eden baseline'ı, ölçekli ANN'yi ve ölçekleme kullanmayan Random Forest'ı eğitim kümesinde değerlendirir. En yüksek ortalama CV F1'i veren ayarlar seçilir ve modeller tüm eğitim kümesinde yeniden fit edilir."""),
+    ("code", """from time import perf_counter
+
+from src.siniflandirma import (
+    X_y_hazirla,
+    ann_validation_egrisi,
+    cv_duzeni,
+    degerlendir,
+    karmasiklik_matrisleri,
+    mimari_tablosu,
+    model_tanimlari,
+    modelleri_sec,
+)
+
+X_train, X_test, y_train, y_test = X_y_hazirla(df, train_idx, test_idx)
+cv = cv_duzeni()
+baslangic = perf_counter()
+aramalar = modelleri_sec(X_train, y_train, model_tanimlari(sayisal, kategorik), cv)
+print(f"Model seçimi ve refit süresi: {perf_counter() - baslangic:.1f} sn")"""),
+    ("md", """### 6.4. ANN mimarisi ve doğrulama eğrisi
+
+Mimari tablosu, her mimaride en yüksek CV F1'i veren alpha için katların eğitim ve CV F1 ortalamalarını ve standart sapmalarını gösterir. Eğride seçilen mimari sabit tutulur, yedi alpha değeri logaritmik eksende gösterilir ve gölge ortalamanın bir standart sapma çevresini belirtir."""),
+    ("code", """display(mimari_tablosu(aramalar["ANN"]))
+alpha_tablosu, ann_fig = ann_validation_egrisi(aramalar["ANN"], X_train, y_train, cv)
+display(alpha_tablosu)"""),
+    ("md", """### 6.5. Son değerlendirme
+
+Yeniden fit edilen modeller eğitim ve test kümelerinde ölçülür. Precision, recall ve F1 pozitif sınıfa göre, macro F1 iki sınıfın F1 ortalaması olarak hesaplanır. Baseline hiç pozitif tahmin üretmediğinde precision tanımsızdır ve tabloda 0 gösterilir. Yorum sütunu, eğitim ve test F1 skorlarından aşırı veya eksik uyumu değerlendirmek için boş bırakılır."""),
+    ("code", """sonuc_tablosu, egitim_metrikleri = degerlendir(
+    aramalar, X_train, y_train, X_test, y_test, egitim_ayrintisi=True,
+)
+display(sonuc_tablosu)
+display(egitim_metrikleri)
+cikti_dizini = Path("ciktilar")
+cikti_dizini.mkdir(exist_ok=True)
+sonuc_tablosu.to_csv(cikti_dizini / "siniflandirma_sonuclar.csv", index=False)"""),
+    ("md", """### 6.6. Karmaşıklık matrisleri
+
+ANN ve Random Forest için test kümesindeki gerçek ve tahmin edilen sınıfların adetleri yan yana gösterilir."""),
+    ("code", """matris_fig = karmasiklik_matrisleri(aramalar, X_test, y_test)"""),
     ("md", """## 7. Regresyon
 
 Sonraki adımda."""),
@@ -151,18 +205,37 @@ def calistir():
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from sklearn.exceptions import ConvergenceWarning
 
     os.chdir(DEPO_KOKU)
     cikti_dizini = DEPO_KOKU / "ciktilar"
     cikti_dizini.mkdir(exist_ok=True)
     ad_alani = {"__name__": "__main__"}
     sekil_no = 0
+    sayilacak_uyarilar = (ConvergenceWarning, FutureWarning)
     for no, (tur, kaynak) in enumerate(HUCRELER, start=1):
         if tur != "code":
             continue
         baslangic = perf_counter()
         try:
-            exec(compile(kaynak, f"<defter hücre {no}>", "exec"), ad_alani)
+            uyarilar = []
+            with warnings.catch_warnings():
+                onceki_goster = warnings.showwarning
+
+                def uyari_goster(mesaj, kategori, dosya_adi, satir_no, file=None, line=None):
+                    if issubclass(kategori, sayilacak_uyarilar):
+                        uyarilar.append(kategori.__name__)
+                    else:
+                        onceki_goster(mesaj, kategori, dosya_adi, satir_no, file, line)
+
+                warnings.showwarning = uyari_goster
+                for kategori in sayilacak_uyarilar:
+                    warnings.simplefilter("always", kategori)
+                exec(compile(kaynak, f"<defter hücre {no}>", "exec"), ad_alani)
+            if uyarilar:
+                uyari_sayilari = Counter(uyarilar)
+                ozet = ", ".join(f"{ad}={adet}" for ad, adet in sorted(uyari_sayilari.items()))
+                print(f"[hücre {no}] uyarılar: {ozet}", flush=True)
             for numara in plt.get_fignums():
                 sekil_no += 1
                 fig = plt.figure(numara)
