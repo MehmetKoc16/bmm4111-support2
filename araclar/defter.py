@@ -163,7 +163,51 @@ ANN ve Random Forest için test kümesindeki gerçek ve tahmin edilen sınıflar
     ("code", """matris_fig = karmasiklik_matrisleri(aramalar, X_test, y_test)"""),
     ("md", """## 7. Regresyon
 
-Sonraki adımda."""),
+### 7.1. Problem ve hedef
+
+Bir gözlem bir hasta yatışıdır. X, 36 ortak özelliği içerir. Dolar cinsinden yatış maliyeti sürekli bir değerdir. Hedef `y = log1p(totcst)`, sağa çarpıklığı ve yüksek maliyetlerin hata üzerindeki ağırlığını azaltır. Ortak bölmeden sonra eksik veya pozitif olmayan maliyetler her kümede ayrı süzülür."""),
+    ("md", """### 7.2. Özellikler ve hedef
+
+Süzme öncesi ve sonrası eğitim ve test satır sayıları gösterilir."""),
+    ("code", """from src import regresyon
+
+Xr_train, Xr_test, yr_train, yr_test = regresyon.X_y_hazirla(df, train_idx, test_idx)
+print(f"Eğitim satırları (önce → sonra): {len(train_idx)} → {len(Xr_train)}")
+print(f"Test satırları (önce → sonra): {len(test_idx)} → {len(Xr_test)}")
+reg_sayisal, reg_kategorik = tur_ayir(Xr_train, Xr_train.columns)"""),
+    ("md", """### 7.3. Çapraz doğrulama ve model seçimi
+
+Baseline, katın eğitim parçasındaki ortalama log maliyeti tahmin eder. Ridge ölçekli, Random Forest ölçeklemesiz ön işlemeyi kendi pipeline'ında öğrenir. Karıştırılmış beş katlı `KFold` (`random_state=42`) ile yalnız eğitim kümesinde ortalama CV RMSE en aza indirilir. Seçilen ayarlar tüm eğitim kümesinde yeniden fit edilir."""),
+    ("code", """reg_cv = regresyon.cv_duzeni()
+reg_tanimlar = regresyon.model_tanimlari(reg_sayisal, reg_kategorik)
+reg_baslangic = perf_counter()
+reg_aramalar = regresyon.modelleri_sec(Xr_train, yr_train, reg_tanimlar, reg_cv)
+print(f"Regresyon model seçimi ve refit süresi: {perf_counter() - reg_baslangic:.1f} sn")"""),
+    ("md", """### 7.4. Ayar araması tabloları
+
+Ridge için her alpha, Random Forest için her `min_samples_leaf` ve `max_features` birleşiminde kat eğitim ve CV RMSE ortalamaları ile standart sapmaları gösterilir."""),
+    ("code", """display(regresyon.arama_tablosu(reg_aramalar["Ridge"]))
+display(regresyon.arama_tablosu(reg_aramalar["Random Forest"]))"""),
+    ("md", """### 7.5. Son değerlendirme
+
+Eğitim ve test için MAE, MSE, RMSE ve R² log ölçekte hesaplanır. MAPE (%), MAE ($) ve R² ($), `expm1` ile geri dönüştürülen maliyetlerden hesaplanır. Yorum sütunu boş bırakılır."""),
+    ("code", """reg_sonuc_tablosu = regresyon.degerlendir(reg_aramalar, Xr_train, yr_train, Xr_test, yr_test)
+display(reg_sonuc_tablosu)
+reg_cikti_dizini = Path("ciktilar")
+reg_cikti_dizini.mkdir(exist_ok=True)
+reg_sonuc_tablosu.to_csv(reg_cikti_dizini / "regresyon_sonuclar.csv", index=False)"""),
+    ("md", """### 7.6. Gerçek ve tahmin edilen maliyet
+
+Test kümesinde log maliyetler eşit ölçekli eksenlerde `y = x` çizgisi ve test R² ile gösterilir."""),
+    ("code", """reg_gercek_tahmin_fig = regresyon.gercek_tahmin_grafigi(reg_aramalar, Xr_test, yr_test)"""),
+    ("md", """### 7.7. Artıklar
+
+Test kümesinde yatay eksen tahmini, dikey eksen gerçek değer eksi tahmini gösterir. Değerler log ölçektedir."""),
+    ("code", """reg_artik_fig = regresyon.artik_grafigi(reg_aramalar, Xr_test, yr_test)"""),
+    ("md", """### 7.8. Random Forest özellik önemi
+
+Seçilen Random Forest modelinin safsızlık tabanlı önem değerlerinden ilk 15 dönüştürülmüş özellik gösterilir."""),
+    ("code", """reg_rf_onem_fig = regresyon.rf_onem_grafigi(reg_aramalar["Random Forest"])"""),
     ("md", """## 8. Kümeleme
 
 Sonraki adımda."""),
