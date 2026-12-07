@@ -5,6 +5,7 @@ from itertools import groupby
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, OneToOneFeatureMixin, TransformerMixin
 from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
@@ -12,6 +13,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.metrics import silhouette_samples, silhouette_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
+from sklearn.utils.validation import check_is_fitted, validate_data
 from threadpoolctl import threadpool_limits
 
 from .veri import REG_HEDEF, SEED, SINIF_HEDEF
@@ -23,6 +25,33 @@ KUMELEME_OZELLIKLERI = [
 LOG_SUTUNLARI = ["wblc", "bili", "crea"]
 
 
+class YuzdelikKirpici(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
+    """Her sütunu eğitimde öğrenilen yüzdelik sınırlarına kırpar."""
+
+    def __init__(self, alt=1.0, ust=99.0):
+        self.alt = alt
+        self.ust = ust
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, dtype=float, ensure_all_finite="allow-nan")
+        dolu_sutunlar = ~np.isnan(X).all(axis=0)
+        self.alt_sinir_ = np.full(self.n_features_in_, np.nan)
+        self.ust_sinir_ = np.full(self.n_features_in_, np.nan)
+        if dolu_sutunlar.any():
+            self.alt_sinir_[dolu_sutunlar], self.ust_sinir_[dolu_sutunlar] = np.nanpercentile(
+                X[:, dolu_sutunlar], [self.alt, self.ust], axis=0,
+            )
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, ["alt_sinir_", "ust_sinir_"])
+        X = validate_data(self, X, reset=False, dtype=float, ensure_all_finite="allow-nan")
+        # Eğitimde tümü NaN olan sütunlara kırpma uygulanmaz.
+        alt = np.where(np.isnan(self.alt_sinir_), -np.inf, self.alt_sinir_)
+        ust = np.where(np.isnan(self.ust_sinir_), np.inf, self.ust_sinir_)
+        return np.clip(X, alt, ust)
+
+
 def kumeleme_verisi(df, train_idx, test_idx):
     """Ortak bölmedeki ham kümeleme özelliklerini satır sırasıyla seçer."""
     return (
@@ -32,7 +61,7 @@ def kumeleme_verisi(df, train_idx, test_idx):
 
 
 def on_isleyici_kume():
-    """Yalnız eğitimde fit edilecek log, medyan doldurma ve z-skor adımlarını kurar."""
+    """Log, yüzdelik kırpma, medyan doldurma ve z-skor adımlarını kurar."""
     # Ardışık sütun grupları, adlarla birlikte özgün sütun sırasını da korur.
     donusumler = []
     for no, (log_al, sutunlar) in enumerate(
@@ -44,6 +73,9 @@ def on_isleyici_kume():
         donusumler.append((f"grup_{no}", donusum, list(sutunlar)))
     return Pipeline([
         ("log", ColumnTransformer(donusumler, remainder="passthrough", verbose_feature_names_out=False)),
+        # K-Means merkezlerini çeken aykırı değerleri sınırla (slayt s. 14).
+        # Kırpma sınırları yalnız eğitim verisinden öğrenilir.
+        ("kirpici", YuzdelikKirpici()),
         ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
         ("scaler", StandardScaler()),
     ])
@@ -60,32 +92,44 @@ def kmeans_fit(Z_train, k):
         return kmeans_kur(k).fit(Z_train)
 
 
-def k_tarama(Z_train, k_degerleri):
-    """Eğitim SSE'sini ve en çok 4.000 satırdan hesaplanan silüeti döndürür."""
-    satirlar = []
+def _silhuet(Z, etiketler):
+    """Tüm satırların ortalama silüetini hesaplar."""
+    if np.unique(etiketler).size < 2:
+        return np.nan
     with threadpool_limits(limits=2):
-        for k in k_degerleri:
-            model = kmeans_kur(k).fit(Z_train)
-            silhuet = silhouette_score(Z_train, model.labels_, sample_size=4000, random_state=SEED)
-            satirlar.append({"k": k, "SSE": model.inertia_, "silüet": silhuet})
-    return pd.DataFrame(satirlar, columns=["k", "SSE", "silüet"])
+        return silhouette_score(Z, etiketler)
+
+
+def k_tarama(Z_train, k_degerleri):
+    """Her k için eğitim SSE'sini, SSE düşüşünü ve tam eğitim silüetini döndürür."""
+    satirlar = []
+    for k in k_degerleri:
+        model = kmeans_fit(Z_train, k)
+        satirlar.append({"k": k, "SSE": model.inertia_, "silüet": _silhuet(Z_train, model.labels_)})
+    tablo = pd.DataFrame(satirlar, columns=["k", "SSE", "silüet"])
+    tablo["SSE düşüşü (%)"] = -100 * tablo.sort_values("k")["SSE"].pct_change()
+    return tablo
 
 
 def k_onerisi(tablo):
-    """En yüksek silüetli k'yı, eşitlik varsa en küçük k'yı döndürür."""
+    """k ≥ 2 için en yüksek silüetli k'yı, eşitlikte en küçük k'yı döndürür."""
+    tablo = tablo.loc[tablo["k"].ge(2)]
     return int(tablo.loc[tablo["silüet"].eq(tablo["silüet"].max()), "k"].min())
 
 
-def dirsek_onerisi(tablo):
-    """Ölçeklenmiş SSE eğrisinin uçlarını birleştiren doğrunun en altındaki k'yı bulur."""
+def dirsek_onerisi(tablo, esik=0.25):
+    """Normalize SSE eğrisinin en büyük aşağı sapmasını ve eşiği aşan dirseği döndürür."""
     sirali = tablo.sort_values("k")
     k, sse = sirali["k"].to_numpy(), sirali["SSE"].to_numpy()
     if len(k) < 3 or sse[0] <= sse[-1]:
-        return None
+        return None, 0.0
     x = (k - k[0]) / (k[-1] - k[0])
     y = (sse - sse[-1]) / (sse[0] - sse[-1])
     fark = (1 - x - y)[1:-1]
-    return int(k[1 + fark.argmax()]) if fark.max() > 1e-12 else None
+    aday = fark.argmax()
+    en_buyuk_sapma = max(0.0, float(fark[aday]))
+    onerilen_k = int(k[1 + aday]) if en_buyuk_sapma >= esik else None
+    return onerilen_k, en_buyuk_sapma
 
 
 def dirsek_silhuet_grafigi(tablo):
@@ -93,17 +137,25 @@ def dirsek_silhuet_grafigi(tablo):
     sirali = tablo.sort_values("k")
     fig, eksenler = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
     for eksen, sutun, baslik in zip(eksenler, ["SSE", "silüet"], ["Dirsek eğrisi", "Silüet eğrisi"]):
-        eksen.plot(sirali["k"], sirali[sutun], "o-")
-        eksen.set(title=baslik, xlabel="Küme sayısı (k)", ylabel=sutun, xticks=sirali["k"])
+        panel = sirali.loc[sirali["k"].ge(2)] if sutun == "silüet" else sirali
+        eksen.plot(panel["k"], panel[sutun], "o-")
+        eksen.set(title=baslik, xlabel="Küme sayısı (k)", ylabel=sutun, xticks=panel["k"])
     return fig
 
 
-def butunluk_ayrilik(Z, etiketler, merkezler):
-    """Küme içi SSE, kümeler arası SSB ve toplam TSS değerlerini hesaplar."""
-    Z = np.asarray(Z)
-    sse = np.square(Z - np.asarray(merkezler)[etiketler]).sum()
-    tss = np.square(Z - Z.mean(axis=0)).sum()
-    return {"SSE": float(sse), "SSB": float(tss - sse), "TSS": float(tss)}
+def butunluk_ayrilik(Z, etiketler, merkezler=None):
+    """SSE, SSB, TSS ve özdeşlik farkını hesaplar; merkezler geriye uyumluluk içindir."""
+    Z = np.asarray(Z, dtype=float)
+    etiketler = np.asarray(etiketler)
+    genel_ortalama = Z.mean(axis=0)
+    sse, ssb = 0.0, 0.0
+    for kume in np.unique(etiketler):
+        noktalar = Z[etiketler == kume]
+        kume_ortalamasi = noktalar.mean(axis=0)
+        sse += float(np.square(noktalar - kume_ortalamasi).sum())
+        ssb += len(noktalar) * float(np.square(kume_ortalamasi - genel_ortalama).sum())
+    tss = float(np.square(Z - genel_ortalama).sum())
+    return {"SSE": sse, "SSB": ssb, "TSS": tss, "SSE+SSB−TSS": sse + ssb - tss}
 
 
 def kume_silhuet_tablosu(Z, etiketler):
@@ -112,6 +164,34 @@ def kume_silhuet_tablosu(Z, etiketler):
         silhuetler = silhouette_samples(Z, etiketler)
     tablo = pd.DataFrame({"küme": np.asarray(etiketler), "silüet": silhuetler})
     return tablo.groupby("küme")["silüet"].agg(n="size", silüet="mean")
+
+
+def silhuet_grafigi(Z, etiketler):
+    """Tüm eğitim noktalarının silüetini kümelere göre sıralı gösterir."""
+    etiketler = np.asarray(etiketler)
+    with threadpool_limits(limits=2):
+        silhuetler = silhouette_samples(Z, etiketler)
+
+    fig, eksen = plt.subplots(figsize=(7, 5), layout="constrained")
+    bosluk = max(1, len(etiketler) // 100)
+    baslangic = bosluk
+    konumlar, kume_adlari = [], []
+    for kume in np.unique(etiketler):
+        sirali = np.sort(silhuetler[etiketler == kume])[::-1]
+        bitis = baslangic + len(sirali)
+        eksen.fill_betweenx(np.arange(baslangic, bitis + 1), 0, np.r_[sirali, sirali[-1]], step="post")
+        konumlar.append((baslangic + bitis) / 2)
+        kume_adlari.append(f"Küme {kume}")
+        baslangic = bitis + bosluk
+
+    eksen.axvline(0, color="black", linewidth=0.8)
+    eksen.axvline(silhuetler.mean(), color="red", linestyle="--", label="Ortalama silüet")
+    negatif_oran = (silhuetler < 0).mean()
+    eksen.set(title=f"Negatif silüetli nokta oranı: {negatif_oran:.1%}", xlabel="Silüet", ylim=(0, baslangic))
+    eksen.set_yticks(konumlar, kume_adlari)
+    eksen.invert_yaxis()
+    eksen.legend()
+    return fig
 
 
 def baslangic_duyarliligi(Z_train, k):
@@ -138,16 +218,13 @@ def rastgele_kiyas(Z_train, k, tekrar=20):
     rng = np.random.default_rng(SEED)
     with threadpool_limits(limits=2):
         gercek_model = kmeans_kur(k).fit(Z_train)
-        # Gerçek ve permüte verilerde aynı örnek boyutu ve aynı satır konumları kullanılır.
-        gercek_silhuet = silhouette_score(
-            Z_train, gercek_model.labels_, sample_size=3000, random_state=SEED,
-        )
+        gercek_silhuet = _silhuet(Z_train, gercek_model.labels_)
         satirlar = []
         for _ in range(tekrar):
             Z_perm = np.column_stack([rng.permutation(sutun) for sutun in Z_train.T])
             tohum = int(rng.integers(0, 2**32))
             model = kmeans_kur(k).set_params(random_state=tohum).fit(Z_perm)
-            silhuet = silhouette_score(Z_perm, model.labels_, sample_size=3000, random_state=SEED)
+            silhuet = _silhuet(Z_perm, model.labels_)
             satirlar.append({"SSE": model.inertia_, "silüet": silhuet})
 
     gercek = pd.Series({"SSE": gercek_model.inertia_, "silüet": gercek_silhuet}, name="Gerçek")
@@ -158,6 +235,11 @@ def rastgele_kiyas(Z_train, k, tekrar=20):
         "Rastgele ort": perm.mean(),
         "Rastgele maks": perm.max(),
     })
+    # SSE için düşük, silüet için yüksek değer iyidir: gerçek tüm permütasyonlardan iyi mi?
+    ozet["Tüm rastgelelerden iyi"] = [
+        bool(ozet.loc["SSE", "Gerçek"] < ozet.loc["SSE", "Rastgele min"]),
+        bool(ozet.loc["silüet", "Gerçek"] > ozet.loc["silüet", "Rastgele maks"]),
+    ]
     fig, eksenler = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
     for eksen, olcut in zip(eksenler, gercek.index):
         eksen.hist(perm[olcut], bins="auto", label="Permütasyonlar")
@@ -203,6 +285,13 @@ def dis_olcutler(kume_etiketleri, sinif_etiketleri):
         float((agirliklar * entropi).sum(min_count=1)),
         float((agirliklar * saflik).sum(min_count=1)),
     )
+
+
+def taban_olcutler(sinif_etiketleri):
+    """Sınıfı bilinen eğitim satırlarının tek küme entropisini ve saflığını döndürür."""
+    tek_kume = np.zeros(len(sinif_etiketleri), dtype=int)
+    _, entropi, saflik = dis_olcutler(tek_kume, sinif_etiketleri)
+    return {"entropi": entropi, "saflık": saflik}
 
 
 def pca_grafigi(Z_train, etiketler, kmeans):
