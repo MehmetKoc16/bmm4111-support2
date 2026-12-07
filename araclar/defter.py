@@ -210,7 +210,87 @@ Seçilen Random Forest modelinin safsızlık tabanlı önem değerlerinden ilk 1
     ("code", """reg_rf_onem_fig = regresyon.rf_onem_grafigi(reg_aramalar["Random Forest"])"""),
     ("md", """## 8. Kümeleme
 
-Sonraki adımda."""),
+### 8.1. Problem ve özellikler
+
+Kümeleme denetimsizdir ve tek bir doğru küme ataması yoktur. `hospdead` ile tabakalanmış ortak eğitim/test bölmesi korunur. Hedefler ve sızıntı alanları uzaklık, k seçimi ve model uyumu hesaplarına girmez.
+
+- Kullanılan 15 alan `age`, `num.co`, `scoma`, `meanbp`, `wblc`, `hrt`, `resp`, `temp`, `pafi`, `alb`, `bili`, `crea`, `sod`, `ph` ve `adlsc` sütunlarıdır. Bunlar 3. gün fizyolojisini, yaşı, eşlik eden hastalık sayısını ve günlük yaşam aktivitesini kapsar.
+- `sps` ve `aps` bileşik skorları fizyolojik ölçümleri yeniden sayar. `surv2m`, `surv6m`, `prg2m` ve `prg6m` sonuç tahminlerini içerir.
+- `sex`, `dzgroup`, `dzclass`, `income`, `race` ve `ca` için one-hot sütunlarının Öklid uzaklığına getireceği ağırlık önlenir. `edu` ve `income` sosyoekonomik, `hday` idari alanlardır. `glucose`, `bun`, `urine` ve `adlp` %40'tan fazla eksiktir. `diabetes` ve `dementia` ikili alanlardır.
+- Sağa çarpık `wblc`, `bili` ve `crea` sütunlarına satır bazında sabit `log1p` uygulanır. Böylece büyük değerlerin karesel uzaklığa etkisi azaltılır (slayt s. 14). Medyan doldurma ve z-skor ölçekleme yalnız eğitimde öğrenilir."""),
+    ("md", """### 8.2. Ön işleme
+
+Eğitim ve test için ham özellikler ayrılır. Eğitimde öğrenilen medyanlar, ortalamalar ve standart sapmalar teste uygulanır."""),
+    ("code", """from time import perf_counter as km_perf_counter
+
+from threadpoolctl import threadpool_limits as km_threadpool_limits
+
+from src import kumeleme as kume
+
+km_baslangic = km_perf_counter()
+km_X_train, km_X_test = kume.kumeleme_verisi(df, train_idx, test_idx)
+km_on_isleyici = kume.on_isleyici_kume()
+km_Z_train = km_on_isleyici.fit_transform(km_X_train)
+km_Z_test = km_on_isleyici.transform(km_X_test)
+print(f"Kümeleme boyutları: eğitim {km_Z_train.shape}, test {km_Z_test.shape}")"""),
+    ("md", """### 8.3. Küme sayısı
+
+Eğitim verisinde `k=2…8` için SSE (slayt s. 91–92) ve en çok 4.000 eğitim satırında ortalama silüet (s. 84) hesaplanır. Dirsek adayı, normalize SSE eğrisinin uçlarını birleştiren doğrunun en fazla altında kalan iç noktadır. Varsayılan `SECILEN_K` en yüksek silüete göre atanır. Grafikler incelendikten sonra bu atama değiştirilebilir."""),
+    ("code", """km_tarama = kume.k_tarama(km_Z_train, range(2, 9))
+display(km_tarama.round(4))
+km_tarama_fig = kume.dirsek_silhuet_grafigi(km_tarama)
+km_dirsek_k = kume.dirsek_onerisi(km_tarama)
+km_silhuet_k = kume.k_onerisi(km_tarama)
+SECILEN_K = kume.k_onerisi(km_tarama)
+print("Dirsek önerisi:", km_dirsek_k if km_dirsek_k is not None else "belirgin dirsek yok")
+print(f"Silüet önerisi: {km_silhuet_k} | Seçilen k: {SECILEN_K}")"""),
+    ("md", """### 8.4. Küme içi bütünlük ve kümeler arası ayrılık
+
+K-Means eğitimde `k-means++` ve 10 başlatmayla fit edilir. SSE küme içi kareler toplamı, TSS genel ortalamaya göre kareler toplamıdır. SSB = TSS − SSE ve aynı eğitim verisinde TSS sabittir (slayt s. 81–82). Küme boyutları ve ortalama silüetler tüm eğitim satırlarından hesaplanır."""),
+    ("code", """km_model = kume.kmeans_fit(km_Z_train, SECILEN_K)
+km_etiketler = km_model.labels_
+km_kareler = kume.butunluk_ayrilik(km_Z_train, km_etiketler, km_model.cluster_centers_)
+print(", ".join(f"{km_ad} = {km_deger:.2f}" for km_ad, km_deger in km_kareler.items()))
+display(kume.kume_silhuet_tablosu(km_Z_train, km_etiketler).round(4))"""),
+    ("md", """### 8.5. Başlangıç duyarlılığı
+
+Başlangıç merkezlerinin etkisi aynı k ile ölçülür. On farklı tohumla tek başlatmalı `random` SSE değerlerinin min/ort/maks özeti, on başlatmalı `k-means++` ile seçilen SSE ile karşılaştırılır."""),
+    ("code", """display(kume.baslangic_duyarliligi(km_Z_train, SECILEN_K).round(2))"""),
+    ("md", """### 8.6. Rastgele veriyle kıyas
+
+K-Means rastgele veriye de küme atar (slayt s. 79, 94–96). Ölçeklenmiş eğitim sütunları bağımsız karıştırılarak marjinal dağılımlar korunur ve sütunlar arası ilişkiler bozulur. Aynı k ile 20 tekrar yapılır. Gerçek ve karıştırılmış veride SSE tüm satırlardan, silüet aynı 3.000 satır konumundan hesaplanır. Dikey çizgi gerçek değeri gösterir."""),
+    ("code", """km_kiyas, km_kiyas_fig = kume.rastgele_kiyas(km_Z_train, SECILEN_K)
+display(km_kiyas.round(4))"""),
+    ("md", """### 8.7. PCA ve profil ısı haritası
+
+İki PCA bileşeni yalnız görselleştirme için eğitimde öğrenilir. Hasta yatışları ve X işaretli küme merkezleri aynı düzleme yansıtılır. Isı haritası her kümenin ortalama z-skorlarını gösterir."""),
+    ("code", """km_pca_fig = kume.pca_grafigi(km_Z_train, km_etiketler, km_model)
+km_isi_fig = kume.profil_isi_haritasi(
+    km_Z_train, km_etiketler, km_on_isleyici.get_feature_names_out(),
+)"""),
+    ("md", """### 8.8. Eğitim profilleri ve test atamaları
+
+Eğitim profillerinde fizyolojik değerlerin ve diğer sayısal özelliklerin medyanları ham birimlerle gösterilir. `hospdead`, `totcst`, `dzgroup` ve `sex` profilde yalnız alan yorumu için kullanılır ve modele girmez. Maliyet medyanı ve tanı grubu oranı ilgili alanı dolu olan kayıtlarla hesaplanır. Test yatışları yeniden fit yapılmadan en yakın eğitim merkezine atanır. Her kümenin boyutu ve hastane mortalitesi oranı gösterilir."""),
+    ("code", """km_profil = kume.kume_profili(df.loc[train_idx], km_etiketler)
+display(km_profil.round(3).T)
+
+with km_threadpool_limits(limits=2):
+    km_test_etiketler = km_model.predict(km_Z_test)
+km_test_profil = (
+    df.loc[test_idx, [SINIF_HEDEF]].assign(küme=km_test_etiketler)
+    .groupby("küme")[SINIF_HEDEF].agg(n="size", **{"hospdead oranı": "mean"})
+    .reindex(range(SECILEN_K))
+)
+km_test_profil["n"] = km_test_profil["n"].fillna(0).astype(int)
+display(km_test_profil.round(3))"""),
+    ("md", """### 8.9. Dış ölçütler
+
+`hospdead` ve `dzgroup` ayrı ayrı değerlendirilir (slayt s. 93). Küme j içinde i sınıfının oranı pᵢⱼ ise entropi −Σᵢ pᵢⱼ log₂(pᵢⱼ), saflık maxᵢ pᵢⱼ olarak hesaplanır. Toplamlar, küme boyutuyla ağırlıklandırılan ortalamalardır. Ölçütler ilgili etiketi bilinen eğitim satırlarında, küme atamasından sonra hesaplanır."""),
+    ("code", """for km_sutun in (SINIF_HEDEF, "dzgroup"):
+    km_dis_tablo, km_entropi, km_saflik = kume.dis_olcutler(km_etiketler, df.loc[train_idx, km_sutun])
+    print(f"{km_sutun} | Ağırlıklı entropi = {km_entropi:.4f} | Ağırlıklı saflık = {km_saflik:.4f}")
+    display(km_dis_tablo.round(4))
+print(f"Kümeleme süresi: {km_perf_counter() - km_baslangic:.1f} sn")"""),
     ("md", """## 9. Sızıntı deneyi
 
 Sonraki adımda."""),

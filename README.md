@@ -30,6 +30,8 @@ Hücreleri `araclar/defter.py` içinde düzenledikten sonra `python araclar/deft
 
 **Regresyon** · `log1p(totcst)` hedefi için eğitim ortalaması baseline'ı, Ridge ve Random Forest, eğitimde beş katlı CV ile RMSE üzerinden değerlendirilir. Sonuçlar `ciktilar/regresyon_sonuclar.csv` dosyasına yazılır.
 
+**Kümeleme** · Yaş, eşlik eden hastalık sayısı, günlük yaşam aktivitesi ve 3. gün fizyolojisini içeren 15 sayısal özellikle K-Means uygulanır. Ön işleme ve model yalnız eğitimde fit edilir. `k=2…8` için SSE dirseği incelenir ve varsayılan k en yüksek silüetle seçilir.
+
 ## Sızıntı önlemleri
 
 - Ortak özellik kümesinden iki hedef, kimlik, olay sonrası alanlar, yatış sırasında oluşan şüpheli alanlar ve maliyet türevleri çıkarılır.
