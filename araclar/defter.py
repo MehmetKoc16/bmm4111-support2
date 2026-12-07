@@ -303,7 +303,37 @@ for km_sutun in (SINIF_HEDEF, "dzgroup"):
 print(f"Kümeleme süresi: {km_perf_counter() - km_baslangic:.1f} sn")"""),
     ("md", """## 9. Sızıntı deneyi
 
-Sonraki adımda."""),
+### 9.1. Sınıflandırma senaryoları
+
+- Olay sonrası sütunlar (`death`, `d.time`, `slos`, `sfdm2`) tahmin anından sonra öğrenildiği için ortak X'ten çıkarılır.
+- Süreç içi sütunlar (`avtisst`, `dnr`, `dnrday`) yatış sırasında oluştuğu için tahmin anında bilinmeyebilir ve ortak X'ten çıkarılır.
+- Maliyet türevleri (`totmcst`, `charges`) gerçekleşen yatış maliyetini yansıttığı için ortak X'ten çıkarılır.
+- SUPPORT sağkalım tahminleri (`surv2m`, `surv6m`) ve hekim tahminleri (`prg2m`, `prg6m`) ortak X'te yer alır ve katkıları bu dört sütunun çıkarıldığı satırla ölçülür.
+
+Random Forest ayarları bölüm 6 ve 7'deki değerlere sabitlenir. Her görevde aynı eğitim/test bölmesi ve ilgili bölümün CV düzeni kullanılır."""),
+    ("code", """from time import perf_counter as sz_perf_counter
+
+from src import sizinti as sz
+
+sz_baslangic = sz_perf_counter()
+sz_sinif_senaryolari = sz.siniflandirma_senaryolari(df)
+display(sz.siniflandirma_sizinti_tablosu(df, train_idx, test_idx, sz_sinif_senaryolari).round(4))"""),
+    ("code", """print("9.2. Regresyon senaryoları (log1p maliyet)")
+sz_reg_senaryolari = sz.regresyon_senaryolari(df)
+display(sz.regresyon_sizinti_tablosu(df, train_idx, test_idx, sz_reg_senaryolari).round(4))"""),
+    ("md", """### 9.3. `dnrday` ve `slos` eşitliği
+
+`dnrday = slos` eşleşme oranı, eksik `dnr` grubu dahil her grubun tüm satırları üzerinden hesaplanır."""),
+    ("code", """display(sz.dnrday_slos_kaniti(df).round(4))"""),
+    ("md", """### 9.4. Ön işleme sızıntısı
+
+Ön işleme yalnız eğitim verisinde veya eğitim ve testin birleşiminde fit edilir. Her iki durumda ANN yalnız eğitimde fit edilir. Ölçekleyici ortalamaları iki fit'te de kullanılan sayısal sütunlar üzerinden karşılaştırılır."""),
+    ("code", """display(sz.on_isleme_sizintisi(df, train_idx, test_idx).round(4))"""),
+    ("md", """### 9.5. Özellik seçimi sızıntısı
+
+Eğitim etiketleriyle eşlenen saf gürültüde `SelectKBest`, CV'den önce veya Pipeline içinde her katta fit edilir. Gürültüde doğru AUC ≈ 0,5 beklenir."""),
+    ("code", """display(sz.secim_sizintisi(df.loc[train_idx, SINIF_HEDEF]).round(4))
+print(f"Sızıntı deneyi süresi: {sz_perf_counter() - sz_baslangic:.1f} sn")"""),
 ]
 
 
@@ -339,6 +369,11 @@ def calistir():
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    import pandas as pd
+
+    # Yerel günlükte tablolar kırpılmasın.
+    pd.set_option("display.max_columns", None)
+    pd.set_option("display.width", 250)
     from sklearn.exceptions import ConvergenceWarning
 
     os.chdir(DEPO_KOKU)
