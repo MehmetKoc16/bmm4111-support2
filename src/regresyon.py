@@ -13,7 +13,7 @@ from sklearn.metrics import (
     r2_score,
     root_mean_squared_error,
 )
-from sklearn.model_selection import GridSearchCV, KFold
+from sklearn.model_selection import GridSearchCV, KFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
 
@@ -132,6 +132,35 @@ def degerlendir(aramalar, X_train, y_train, X_test, y_test):
                     "Yorum": "",
                 })
     return pd.DataFrame(satirlar).round(4)
+
+
+def smearing_tablosu(aramalar, X_train, y_train, X_test, y_test, cv):
+    """Kat dışı eğitim artıklarından bulunan model bazlı S ile dolar tahminlerini karşılaştırır."""
+    gercek_dolar = np.expm1(np.asarray(y_test, dtype=np.float64))
+    gercek_ortalama = gercek_dolar.mean()
+    egitim_log = np.asarray(y_train, dtype=np.float64)
+    satirlar = []
+    with parallel_config(backend="threading"), threadpool_limits(limits=1):
+        for ad in ("Ridge", "Random Forest"):
+            model = aramalar[ad].best_estimator_
+            oof = cross_val_predict(model, X_train, y_train, cv=cv, n_jobs=2)
+            s = np.exp(egitim_log - oof).mean()
+            tahmin_log = np.asarray(model.predict(X_test), dtype=np.float64)
+            for donusum, tahmin_dolar in (
+                ("Naif (expm1)", np.expm1(tahmin_log)),
+                ("Smearing", np.exp(tahmin_log) * s - 1),
+            ):
+                satirlar.append({
+                    "Model": ad,
+                    "Dönüşüm": donusum,
+                    "S": s,
+                    "Test MAE ($)": mean_absolute_error(gercek_dolar, tahmin_dolar),
+                    "Test R² ($)": r2_score(gercek_dolar, tahmin_dolar),
+                    "Test MAPE ($, %)": 100 * np.mean(np.abs(gercek_dolar - tahmin_dolar) / gercek_dolar),
+                    "Ortalama tahmin ($)": tahmin_dolar.mean(),
+                    "Gerçek ortalama ($)": gercek_ortalama,
+                })
+    return pd.DataFrame(satirlar)
 
 
 def arama_tablosu(arama):

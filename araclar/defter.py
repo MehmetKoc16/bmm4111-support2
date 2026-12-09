@@ -148,7 +148,9 @@ alpha_tablosu, ann_fig = ann_validation_egrisi(aramalar["ANN"], X_train, y_train
 display(alpha_tablosu)"""),
     ("md", """### 6.5. Son değerlendirme
 
-Yeniden fit edilen modeller eğitim ve test kümelerinde ölçülür. Precision, recall ve F1 pozitif sınıfa göre, macro F1 iki sınıfın F1 ortalaması olarak hesaplanır. Baseline hiç pozitif tahmin üretmediğinde precision tanımsızdır ve tabloda 0 gösterilir. Yorum sütunu, eğitim ve test F1 skorlarından aşırı veya eksik uyumu değerlendirmek için boş bırakılır."""),
+Yeniden fit edilen modeller eğitim ve test kümelerinde ölçülür. Precision, recall ve F1 pozitif sınıfa göre, macro F1 iki sınıfın F1 ortalaması olarak hesaplanır. Baseline hiç pozitif tahmin üretmediğinde precision tanımsızdır ve tabloda 0 gösterilir. Yorum sütunu, eğitim ve test F1 skorlarından aşırı veya eksik uyumu değerlendirmek için boş bırakılır.
+
+ROC AUC, karar eşiğinden bağımsız olarak pozitif sınıf olasılıklarından hesaplanır ve specificity, yaşayanların doğru tanınma oranını verir."""),
     ("code", """sonuc_tablosu, egitim_metrikleri = degerlendir(
     aramalar, X_train, y_train, X_test, y_test, egitim_ayrintisi=True,
 )
@@ -161,6 +163,16 @@ sonuc_tablosu.to_csv(cikti_dizini / "siniflandirma_sonuclar.csv", index=False)""
 
 ANN ve Random Forest için test kümesindeki gerçek ve tahmin edilen sınıfların adetleri yan yana gösterilir."""),
     ("code", """matris_fig = karmasiklik_matrisleri(aramalar, X_test, y_test)"""),
+    ("md", """### 6.7. ROC eğrisi
+
+Test ROC eğrilerinde ANN ve Random Forest için AUC ve 0,5 eşik karar noktası gösterilir."""),
+    ("code", """from src.siniflandirma import esik_ayari, roc_egrisi
+
+siniflandirma_roc_fig = roc_egrisi(aramalar, X_test, y_test)"""),
+    ("md", """### 6.8. Karar eşiği ayarı
+
+Eşik yalnız eğitim kümesinde beş katlı tabakalı CV ile ortalama F1'i en yükseğe çıkaracak biçimde seçilir. Test kümesi yalnız son değerlendirmede kullanılır."""),
+    ("code", """display(esik_ayari(aramalar, X_train, y_train, X_test, y_test, cv).round(3))"""),
     ("md", """## 7. Regresyon
 
 ### 7.1. Problem ve hedef
@@ -190,7 +202,9 @@ Ridge için her alpha, Random Forest için her `min_samples_leaf` ve `max_featur
 display(regresyon.arama_tablosu(reg_aramalar["Random Forest"]))"""),
     ("md", """### 7.5. Son değerlendirme
 
-Eğitim ve test için MAE, MSE, RMSE ve R² log ölçekte hesaplanır. MAPE (%), MAE ($) ve R² ($), `expm1` ile geri dönüştürülen maliyetlerden hesaplanır. Yorum sütunu boş bırakılır."""),
+Eğitim ve test için MAE, MSE, RMSE ve R² log ölçekte hesaplanır. MAPE (%), MAE ($) ve R² ($), `expm1` ile geri dönüştürülen maliyetlerden hesaplanır. Yorum sütunu boş bırakılır.
+
+Smearing düzeltmesiyle elde edilen dolar ölçütleri 7.9'da gösterilir."""),
     ("code", """reg_sonuc_tablosu = regresyon.degerlendir(reg_aramalar, Xr_train, yr_train, Xr_test, yr_test)
 display(reg_sonuc_tablosu)
 reg_cikti_dizini = Path("ciktilar")
@@ -208,6 +222,10 @@ Test kümesinde yatay eksen tahmini, dikey eksen gerçek değer eksi tahmini gö
 
 Seçilen Random Forest modelinin safsızlık tabanlı önem değerlerinden ilk 15 dönüştürülmüş özellik gösterilir."""),
     ("code", """reg_rf_onem_fig = regresyon.rf_onem_grafigi(reg_aramalar["Random Forest"])"""),
+    ("md", """### 7.9. Dolar ölçeğinde geri dönüşüm (smearing)
+
+Log ölçekte beklenen karesel hatayı en aza indiren tahminin `expm1` dönüşümü, koşullu ortalama maliyeti düşük tahmin eder. Duan katsayısı `S = ortalama(exp(artık))`, kat dışı eğitim artıklarından hesaplanır ve `exp(tahmin) * S - 1` dönüşümünde kullanılır."""),
+    ("code", """display(regresyon.smearing_tablosu(reg_aramalar, Xr_train, yr_train, Xr_test, yr_test, reg_cv).round(3))"""),
     ("md", """## 8. Kümeleme
 
 ### 8.1. Problem ve özellikler
@@ -341,6 +359,16 @@ display(sz.olcekleyici_farki(df, train_idx, test_idx).round(4))"""),
 Eğitim etiketleriyle eşlenen saf gürültüde `SelectKBest`, CV'den önce veya Pipeline içinde her katta fit edilir. Doğru AUC'nin 0,5'in biraz altında çıkması, beş katlı CV'deki dalgalanma ve saf gürültüde tabakalı CV'nin bilinen hafif negatif sapmasıyla açıklanır."""),
     ("code", """display(sz.secim_sizintisi(df.loc[train_idx, SINIF_HEDEF]).round(4))
 print(f"Sızıntı deneyi süresi: {sz_perf_counter() - sz_baslangic:.1f} sn")"""),
+    ("md", """## 10. Ek deneyler
+
+### 10.1. Eksiklik göstergesi
+
+Sayısal eksiklik göstergeleri, sabit Random Forest ayarlarıyla yalnız eğitim CV'sinde karşılaştırılır. Ana modeller korunur. Regresyon RMSE değeri log1p ölçeğindedir."""),
+    ("code", """from src import ek_deneyler
+
+ek_deney_baslangic = perf_counter()
+display(ek_deneyler.eksiklik_gostergesi_deneyi(df, train_idx, cv, reg_cv))
+print(f"Eksiklik göstergesi deneyi süresi: {perf_counter() - ek_deney_baslangic:.1f} sn")"""),
 ]
 
 

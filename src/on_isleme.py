@@ -47,9 +47,11 @@ def _kalan_sutun_secici(sutunlar):
     return sec
 
 
-def on_isleyici(sayisal, kategorik, olcekle=True):
+def on_isleyici(sayisal, kategorik, olcekle=True, eksik_gostergesi=False):
     """Eksik sütun eleme, değer doldurma, kodlama ve isteğe bağlı ölçekleme kurar."""
-    sayisal_adimlar = [("imputer", SimpleImputer(strategy="median"))]
+    sayisal_adimlar = [
+        ("imputer", SimpleImputer(strategy="median", add_indicator=eksik_gostergesi)),
+    ]
     if olcekle:
         sayisal_adimlar.append(("scaler", StandardScaler()))
     kategorik_adimlar = [

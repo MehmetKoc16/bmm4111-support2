@@ -12,11 +12,14 @@ from matplotlib.figure import Figure
 from src.bolme import bol
 from src.siniflandirma import (
     X_y_hazirla,
+    _metrikler,
     cv_duzeni,
     degerlendir,
+    esik_ayari,
     karmasiklik_matrisleri,
     model_tanimlari,
     modelleri_sec,
+    roc_egrisi,
 )
 from src.veri import temizle, tur_ayir
 
@@ -77,11 +80,21 @@ def test_sonuc_tablosu_sutunlari_ve_yorum_bos(sinif_verisi, aramalar):
     tablo = degerlendir(aramalar, X_train, y_train, X_test, y_test)
     assert tablo.columns.tolist() == [
         "Model", "En iyi parametreler", "CV F1 (ort ± std)", "Eğitim F1", "Test F1",
-        "Test Accuracy", "Test Precision", "Test Recall", "Test macro F1", "Yorum",
+        "Test Accuracy", "Test Precision", "Test Recall", "Test macro F1",
+        "Test ROC AUC", "Test Specificity", "Yorum",
     ]
     assert tablo["Model"].tolist() == ["Baseline", "ANN", "Random Forest"]
     assert tablo["Yorum"].eq("").all()
     assert tablo.loc[0, "Test Precision"] == tablo.loc[0, "Test Recall"] == tablo.loc[0, "Test F1"] == 0
+    assert tablo.loc[0, "Test ROC AUC"] == 0.5
+    assert tablo.loc[0, "Test Specificity"] == 1.0
+
+
+def test_specificity_yasayanlarin_dogru_taninma_oranidir():
+    """Ölçüt, doğru negatifleri gerçek negatiflerin sayısına bölmeli."""
+    y = [0, 0, 0, 1, 1]
+    tahmin = [0, 1, 0, 1, 1]
+    assert _metrikler(y, tahmin)["Specificity"] == pytest.approx(2 / 3)
 
 
 def test_ayni_seed_ayni_cv_skoru(sinif_verisi, aramalar):
@@ -107,3 +120,40 @@ def test_karmasiklik_matrisi_figure_dondurur(sinif_verisi, aramalar):
             assert [etiket.get_text() for etiket in eksen.get_xticklabels()] == ["Yaşadı (0)", "Öldü (1)"]
     finally:
         plt.close(fig)
+
+
+def test_roc_egrisi_iki_modeli_ve_karar_noktalarini_gosterir(sinif_verisi, aramalar):
+    """ROC figürü iki modelin eğrilerini ve mevcut kararlarını aynı eksende karşılaştırmalı."""
+    _, X_test, _, y_test = sinif_verisi
+    fig = roc_egrisi(aramalar, X_test, y_test)
+    try:
+        assert isinstance(fig, Figure)
+        eksen, = fig.axes
+        assert len(eksen.lines) == 3
+        assert eksen.lines[-1].get_linestyle() == "--"
+        for ad, nokta in zip(("ANN", "Random Forest"), eksen.collections, strict=True):
+            tahmin = aramalar[ad].best_estimator_.predict(X_test)
+            fpr = np.mean(tahmin[y_test == 0] == 1)
+            tpr = np.mean(tahmin[y_test == 1] == 1)
+            np.testing.assert_allclose(nokta.get_offsets(), [[fpr, tpr]])
+    finally:
+        plt.close(fig)
+
+
+def test_esik_tablosu_test_etiketlerinden_bagimsizdir(sinif_verisi, aramalar):
+    """Her modelin iki eşiği gösterilmeli ve test etiketleri CV seçimini değiştirmemeli."""
+    X_train, X_test, y_train, y_test = sinif_verisi
+    cv = cv_duzeni()
+    tablo = esik_ayari(aramalar, X_train, y_train, X_test, y_test, cv)
+    assert isinstance(tablo, pd.DataFrame)
+    assert list(zip(tablo["Model"], tablo.index)) == [
+        (ad, yontem)
+        for ad in ("ANN", "Random Forest")
+        for yontem in ("0,5 eşik", "CV ile seçilen eşik")
+    ]
+    assert tablo["Eşik"].between(0, 1, inclusive="neither").all()
+    assert tablo.loc["0,5 eşik", "Eşik"].eq(0.5).all()
+
+    ters = esik_ayari(aramalar, X_train, y_train, X_test, 1 - y_test, cv)
+    pd.testing.assert_series_equal(tablo["Eşik"], ters["Eşik"])
+    pd.testing.assert_series_equal(tablo["CV F1"], ters["CV F1"])

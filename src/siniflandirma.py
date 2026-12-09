@@ -12,8 +12,15 @@ from sklearn.metrics import (
     f1_score,
     precision_score,
     recall_score,
+    roc_auc_score,
+    roc_curve,
 )
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, validation_curve
+from sklearn.model_selection import (
+    GridSearchCV,
+    StratifiedKFold,
+    TunedThresholdClassifierCV,
+    validation_curve,
+)
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
@@ -110,6 +117,7 @@ def _metrikler(y, tahmin):
         "Recall": recall_score(y, tahmin, pos_label=1, zero_division=0),
         "F1": f1_score(y, tahmin, pos_label=1, zero_division=0),
         "macro F1": f1_score(y, tahmin, average="macro", zero_division=0),
+        "Specificity": recall_score(y, tahmin, pos_label=0, zero_division=0),
     }
 
 
@@ -135,6 +143,8 @@ def degerlendir(arama_sonuclari, X_train, y_train, X_test, y_test, *, egitim_ayr
                 "Test Precision": test["Precision"],
                 "Test Recall": test["Recall"],
                 "Test macro F1": test["macro F1"],
+                "Test ROC AUC": roc_auc_score(y_test, model.predict_proba(X_test)[:, 1]),
+                "Test Specificity": test["Specificity"],
                 "Yorum": "",
             })
             egitim_satirlari.append({"Model": ad, **egitim})
@@ -198,3 +208,59 @@ def karmasiklik_matrisleri(arama_sonuclari, X_test, y_test):
             )
             eksen.set(title=ad, xlabel="Tahmin edilen sınıf", ylabel="Gerçek sınıf")
     return fig
+
+
+def roc_egrisi(arama_sonuclari, X_test, y_test):
+    """Test ROC eğrilerini ve modellerin varsayılan karar noktalarını çizer."""
+    fig, eksen = plt.subplots(layout="constrained")
+    with threadpool_limits(limits=1):
+        for ad in ("ANN", "Random Forest"):
+            model = arama_sonuclari[ad].best_estimator_
+            olasilik = model.predict_proba(X_test)[:, 1]
+            fpr, tpr, _ = roc_curve(y_test, olasilik)
+            auc = roc_auc_score(y_test, olasilik)
+            cizgi, = eksen.plot(fpr, tpr, label=f"{ad} (AUC = {auc:.3f})")
+            # Tam 0,5 değerindeki beraberlikleri modelin predict kararıyla çöz.
+            metrikler = _metrikler(y_test, model.predict(X_test))
+            eksen.scatter(
+                1 - metrikler["Specificity"], metrikler["Recall"],
+                color=cizgi.get_color(), label=f"{ad} (0,5 eşik)", zorder=3,
+            )
+    eksen.plot([0, 1], [0, 1], "--", color="gray", label="Rastgele (AUC = 0,5)")
+    eksen.set(
+        xlabel="Yanlış pozitif oranı (1 − specificity)",
+        ylabel="Doğru pozitif oranı (recall)",
+    )
+    eksen.legend()
+    return fig
+
+
+def esik_ayari(arama_sonuclari, X_train, y_train, X_test, y_test, cv):
+    """Sabit model ayarlarıyla eğitim CV'sinde F1'e göre karar eşiğini seçer."""
+    satirlar, yontemler = [], []
+    with parallel_config(backend="threading"), threadpool_limits(limits=1):
+        for ad in ("ANN", "Random Forest"):
+            arama = arama_sonuclari[ad]
+            model = arama.best_estimator_
+            ayarli = TunedThresholdClassifierCV(
+                estimator=model, scoring="f1", cv=cv, thresholds=100, refit=True,
+                random_state=SEED, n_jobs=2,
+            ).fit(X_train, y_train)
+            for yontem, tahminci, esik, cv_f1 in (
+                ("0,5 eşik", model, 0.5, arama.best_score_),
+                ("CV ile seçilen eşik", ayarli, ayarli.best_threshold_, ayarli.best_score_),
+            ):
+                egitim_f1 = f1_score(y_train, tahminci.predict(X_train), zero_division=0)
+                test = _metrikler(y_test, tahminci.predict(X_test))
+                satirlar.append({
+                    "Model": ad,
+                    "Eşik": esik,
+                    "CV F1": cv_f1,
+                    "Eğitim F1": egitim_f1,
+                    "Test F1": test["F1"],
+                    "Test Precision": test["Precision"],
+                    "Test Recall": test["Recall"],
+                    "Test Specificity": test["Specificity"],
+                })
+                yontemler.append(yontem)
+    return pd.DataFrame(satirlar, index=pd.Index(yontemler, name="Yöntem"))

@@ -1,4 +1,5 @@
 from inspect import signature
+from types import SimpleNamespace
 
 import matplotlib
 import numpy as np
@@ -7,6 +8,8 @@ import pytest
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
+from sklearn.dummy import DummyRegressor
+from sklearn.model_selection import KFold
 
 from src import regresyon
 from src.bolme import bol
@@ -106,6 +109,42 @@ def test_mape_dolar_olceginde():
     tahmin = np.log1p([150.0, 150.0])
     beklenen = (50 / 100 + 50 / 200) / 2 * 100
     assert regresyon._metrikler(gercek, tahmin)["MAPE ($, %)"] == pytest.approx(beklenen)
+
+
+@pytest.mark.parametrize("artiklar", [(0.2, 0.2), (-0.2, 0.2)])
+def test_smearing_katsayisi_elle_hesapla_eslesir(artiklar):
+    """Bilinen sabit tahmin, katsayıyı ve dolar geri dönüşümünü doğrudan denetlemeyi sağlar."""
+    X_train = np.arange(10).reshape(-1, 1)
+    y_train = 5.0 + np.tile(artiklar, 5)
+    X_test = np.array([[10], [11]])
+    y_test = np.array([5.1, 5.3])
+    model = DummyRegressor(strategy="constant", constant=5.0).fit(X_train, y_train)
+    aramalar = {ad: SimpleNamespace(best_estimator_=model) for ad in ("Ridge", "Random Forest")}
+
+    tablo = regresyon.smearing_tablosu(aramalar, X_train, y_train, X_test, y_test, KFold(5))
+    assert len(tablo) == 4
+    s = (np.exp(artiklar[0]) + np.exp(artiklar[1])) / 2
+    np.testing.assert_allclose(tablo["S"], s)
+    assert tablo["S"].ge(1.0).all()
+    naif = tablo["Dönüşüm"].eq("Naif (expm1)")
+    assert naif.sum() == 2
+    assert tablo["Dönüşüm"].eq("Smearing").sum() == 2
+    np.testing.assert_allclose(tablo.loc[naif, "Ortalama tahmin ($)"], np.expm1(5.0))
+    np.testing.assert_allclose(tablo.loc[~naif, "Ortalama tahmin ($)"], np.exp(5.0) * s - 1)
+    np.testing.assert_allclose(tablo["Gerçek ortalama ($)"], np.expm1(y_test).mean())
+
+
+def test_smearing_katsayisi_kat_disi_artiklari_kullanir():
+    """Ayrık maliyetli katlar, tam eğitim tahminleri kullanılırsa farklı bir katsayı üretir."""
+    X_train = np.arange(4).reshape(-1, 1)
+    y_train = np.array([5.0, 5.0, 7.0, 7.0])
+    X_test = np.array([[4], [5]])
+    y_test = np.array([5.5, 6.5])
+    model = DummyRegressor(strategy="mean").fit(X_train, y_train)
+    aramalar = {ad: SimpleNamespace(best_estimator_=model) for ad in ("Ridge", "Random Forest")}
+
+    tablo = regresyon.smearing_tablosu(aramalar, X_train, y_train, X_test, y_test, KFold(2))
+    np.testing.assert_allclose(tablo["S"], (np.exp(-2.0) + np.exp(2.0)) / 2)
 
 
 def test_grafikler_figure_dondurur(reg_verisi, reg_aramalar):

@@ -42,3 +42,31 @@ def test_bilinmeyen_kategori_hata_vermez():
     isleyici = on_isleyici([], ["race"]).fit(train)
     sonuc = isleyici.transform(test)
     np.testing.assert_array_equal(sonuc, [[0.0, 0.0]])
+
+
+def test_eksiklik_gostergesi_varsayilan_ciktiyi_korur():
+    """Kapalı ayar, eski medyan doldurma ve sütun adlarını korumalı."""
+    train = pd.DataFrame({"age": [1.0, np.nan, 3.0]})
+    varsayilan = on_isleyici(["age"], [], olcekle=False).fit(train)
+    kapali = on_isleyici(["age"], [], olcekle=False, eksik_gostergesi=False).fit(train)
+    beklenen = [[1.0], [2.0], [3.0]]
+    for isleyici in (varsayilan, kapali):
+        assert isleyici.get_feature_names_out().tolist() == ["sayisal__age"]
+        np.testing.assert_array_equal(isleyici.transform(train), beklenen)
+
+
+def test_eksiklik_gostergesi_kalan_eksik_sayisal_sutunlara_eklenir():
+    """Her kalan eksik sayısal sütun bir gösterge üretmeli ve dolu sütunlar gösterge almamalı."""
+    train = pd.DataFrame({
+        "num.co": [np.nan, 2.0, 3.0, 4.0],
+        "pafi": [1.0, np.nan, 3.0, 4.0],
+        "age": [1.0, 2.0, 3.0, 4.0],
+        "atilan": [np.nan, np.nan, 3.0, 4.0],
+        "race": ["a", "b", np.nan, "a"],
+    })
+    sayisal = ["num.co", "pafi", "age", "atilan"]
+    isleyici = on_isleyici(sayisal, ["race"], olcekle=False, eksik_gostergesi=True).fit(train)
+    adlar = isleyici.get_feature_names_out()
+    gosterge = np.array(["missingindicator" in ad for ad in adlar])
+    assert adlar[gosterge].tolist() == ["sayisal__missingindicator_num.co", "sayisal__missingindicator_pafi"]
+    np.testing.assert_array_equal(isleyici.transform(train)[:, gosterge], train[["num.co", "pafi"]].isna())
