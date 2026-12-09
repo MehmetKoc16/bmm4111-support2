@@ -57,7 +57,7 @@ Hücre kaynağını düzenledikten sonra defteri `python araclar/defter.py yaz` 
 
 ## Deney tasarımı
 
-Tüm görevlerde `SEED = 42` ile `hospdead`'e göre tabakalı ortak %80/%20 bölme kullanılır. Ön işleme adımları `Pipeline` içinde yalnızca eğitim verisinde fit edilir. Model seçimi yalnızca eğitimde 5 katlı CV ile yapılır: sınıflandırmada `StratifiedKFold` ve F1, regresyonda `KFold` ve RMSE kullanılır. Test verisi yalnızca son değerlendirmede kullanılır. En fazla 2 çekirdek kullanılır.
+Tüm görevlerde `SEED = 42` ile `hospdead`'e göre tabakalı ortak %80/%20 bölme kullanılır. Ön işleme adımları `Pipeline` içinde yalnızca eğitim verisinde fit edilir. Model seçimi yalnızca eğitimde 5 katlı CV ile yapılır: sınıflandırmada `StratifiedKFold` ve F1, regresyonda `KFold` ve RMSE kullanılır. Tahmin anı çalışmaya alınmanın 3. günüdür. Model, ayar ve eşik seçiminde test kümesi kullanılmaz; test skorları bölüm 6.5–6.8, 7.5–7.9, 8.8 ve 9'da yalnız gösterim içindir. Bölüm 9.5'in "yanlış" kolu sızıntıyı göstermek için ön işlemeyi bilerek eğitim + test üzerinde öğrenir. En fazla 2 çekirdek kullanılır.
 
 ### Ortak X'ten çıkarılan sütunlar
 
@@ -97,7 +97,7 @@ K-Means k=2 (silüet 0,103; rastgele permütasyon maks 0,058; belirgin dirsek yo
 
 ### Sızıntı deneyi
 
-Sabit RF, test: sınıflandırma F1 0,714 → tüm sızıntı sütunlarıyla 0,926 (AUC 0,902 → 0,992); regresyon R² 0,573 → maliyet türevleriyle 0,956. Ön işleme tüm veride fit: 5 tohumda fark F1 −0,0007 ± 0,0008. Saf gürültüde özellik seçimi CV'den önce AUC 0,571, `Pipeline` içinde 0,481.
+Sabit RF, test: sınıflandırma F1 0,714 → süreç içi ve olay sonrası sütunlarıyla 0,926 (AUC 0,902 → 0,992); regresyon R² 0,573 → maliyet türevleriyle 0,956. Ön işleme tüm veride fit: 5 tohumda fark F1 −0,0007 ± 0,0008. Saf gürültüde özellik seçimi CV'den önce AUC 0,571, `Pipeline` içinde 0,481.
 
 ## Testler ve tekrarlanabilirlik
 

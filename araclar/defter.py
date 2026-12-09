@@ -28,7 +28,9 @@ REPO_URL = "https://github.com/MehmetKoc16/bmm4111-support2"
 depo_koku = Path.cwd()
 if "google.colab" in sys.modules:
     depo_koku = Path("/content") / "bmm4111-support2"
-    if not depo_koku.is_dir():
+    if depo_koku.is_dir():
+        subprocess.run(["git", "-C", str(depo_koku), "pull", "--ff-only"], check=False)
+    else:
         subprocess.run(["git", "clone", REPO_URL, str(depo_koku)], check=True)
     os.chdir(depo_koku)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], check=True)
@@ -36,7 +38,7 @@ if "google.colab" in sys.modules:
 import sklearn
 print(f"scikit-learn sürümü: {sklearn.__version__}")
 if tuple(int(p) for p in sklearn.__version__.split(".")[:2]) < (1, 8):
-    print("Paketler güncellendi: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
+    raise RuntimeError("scikit-learn 1.8 veya üstü gerekli: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
 
 if str(depo_koku) not in sys.path:
     sys.path.insert(0, str(depo_koku))
@@ -86,13 +88,14 @@ sinif_fig = sinif_dagilimi_grafigi(df)
 maliyet_fig = maliyet_histogrami(df)"""),
     ("md", """## 4. Görevler ve ortak özellikler
 
+- **Tahmin anı** çalışmaya alınmanın 3. günüdür. Fizyolojik ölçümler, `sps`/`aps` skorları ve `surv2m`/`surv6m`/`prg2m`/`prg6m` tahminleri bu güne aittir; X yalnız bu anda bilinen alanları içerir.
 - **Hedefler** `hospdead` sınıflandırma, `log1p(totcst)` regresyon hedefidir. Kümeleme etiketsizdir. Ödev kuralı gereği `hospdead` ve `totcst` tüm görevlerin özelliklerinden çıkarılır. Regresyonda `regresyon_hedefi` her bölmede ayrı uygulanır ve yalnızca pozitif maliyetli satırları seçer.
 - **Kimlik** `id` kayıt tanımlayıcısıdır.
 - **Olay sonrası** `death`, `d.time`, `slos`, `sfdm2` ölüm, takip süresi, yatış süresi ve ikinci ay işlevselliği gibi sonradan öğrenilen bilgileri içerir.
-- **Süreç içi şüpheli** `avtisst`, `dnr`, `dnrday` yatış sırasında oluşur ve tahmin anında bilinmeyebilir.
+- **Süreç içi şüpheli** `avtisst` 3–25. günlerin TISS ortalamasıdır; `dnr` ve `dnrday` yatış boyunca oluşur. Bu alanlar 3. günde bilinmez.
 - **Maliyet türevleri** `totmcst` ve `charges` maliyetin başka ölçümleridir ve `totcst` ile sırasıyla r=0,95 ve r=0,87 korelasyon gösterir.
 
-`ozellik_sutunlari` üç görev için ortak kümeyi oluşturur. `sizintili_ozellik_sutunlari` deney için yalnızca olay sonrası ve şüpheli süreç sütunlarını ekler."""),
+`ozellik_sutunlari` sınıflandırma ve regresyon için ortak 36 sütunu oluşturur; kümeleme bunların 15 sayısal sütunluk alt kümesini kullanır (bölüm 8). `sizintili_ozellik_sutunlari` deney için yalnızca olay sonrası ve şüpheli süreç sütunlarını ekler."""),
     ("code", """from src.veri import ozellik_sutunlari, tur_ayir
 
 ozellikler = ozellik_sutunlari(df)
@@ -177,7 +180,7 @@ Test ROC eğrilerinde ANN ve Random Forest için AUC ve 0,5 eşik karar noktası
 siniflandirma_roc_fig = roc_egrisi(aramalar, X_test, y_test)"""),
     ("md", """### 6.8. Karar eşiği ayarı
 
-Eşik yalnız eğitim kümesinde beş katlı tabakalı CV ile ortalama F1'i en yükseğe çıkaracak biçimde seçilir. Test kümesi yalnız son değerlendirmede kullanılır."""),
+Eşik yalnız eğitim kümesinde beş katlı tabakalı CV ile ortalama F1'i en yükseğe çıkaracak biçimde seçilir. Tablodaki CV F1, eşiğin seçildiği katlarda hesaplandığı için iyimserdir; bağımsız ölçüm test F1'dir."""),
     ("code", """display(esik_ayari(aramalar, X_train, y_train, X_test, y_test, cv).round(3))"""),
     ("md", """## 7. Regresyon
 
@@ -244,7 +247,7 @@ Kümeleme denetimsizdir ve tek bir doğru küme ataması yoktur. `hospdead` ile 
 - Sağa çarpık `wblc`, `bili` ve `crea` sütunlarına `log1p` uygulanır. Aykırı değerler K-Means merkezlerini çektiği için her sütun eğitimde öğrenilen %1 ve %99 yüzdeliklerine kırpılır (slayt s. 14)."""),
     ("md", """### 8.2. Ön işleme
 
-İşlem sırası seçili sütunlarda `log1p`, yüzdelik kırpma, medyan doldurma ve z-skor ölçeklemedir. Kırpma sınırları, medyanlar, ortalamalar ve standart sapmalar yalnız eğitimde öğrenilir ve teste uygulanır."""),
+İşlem sırası seçili sütunlarda `log1p`, yüzdelik kırpma, medyan doldurma ve z-skor ölçeklemedir. K-Means Öklid uzaklığı kullanır; ölçeklenmezse `pafi` gibi yüzlerle ölçülen sütunlar, `ph` gibi ondalık farklarla değişen sütunları uzaklıkta bastırır. z-skor her sütunu ortalama 0, standart sapma 1 yapar. Kırpma sınırları, medyanlar, ortalamalar ve standart sapmalar yalnız eğitimde öğrenilir ve teste uygulanır."""),
     ("code", """from time import perf_counter as km_perf_counter
 
 from threadpoolctl import threadpool_limits as km_threadpool_limits

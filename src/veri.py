@@ -36,6 +36,10 @@ def veri_yukle(yol="data/support2.csv"):
             veri_url = bilgi.json()["data"]["data_url"]
             yanit = requests.get(veri_url, timeout=120)
             yanit.raise_for_status()
+            satirlar = yanit.content.decode("utf-8", errors="replace").splitlines()
+            ilk_satir = satirlar[0] if satirlar else ""
+            if "hospdead" not in ilk_satir or "totcst" not in ilk_satir:
+                raise RuntimeError("UCI'den gelen dosya beklenen SUPPORT2 CSV'si değil.")
         except requests.RequestException as hata:
             raise RuntimeError(f"SUPPORT2 verisi UCI'den indirilemedi: {hata}") from hata
         except (KeyError, TypeError) as hata:
