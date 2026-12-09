@@ -35,13 +35,23 @@ if "google.colab" in sys.modules:
     os.chdir(depo_koku)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], check=True)
 
+import numpy
+import pandas
+import scipy
 import sklearn
-print(f"scikit-learn sürümü: {sklearn.__version__}")
-# Sonuçlar scikit-learn 1.8.0 ile üretildi; başka sürümde Random Forest skorları küçük farklarla değişebilir.
-if tuple(int(p) for p in sklearn.__version__.split(".")[:2]) < (1, 8):
-    raise RuntimeError("scikit-learn 1.8 veya üstü gerekli: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
-if sklearn.__version__ != "1.8.0":
-    print("Uyarı: README'deki sayılar scikit-learn 1.8.0 ile üretildi; Colab'da Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
+
+# Sonuçlar bu sürümlerle üretildi; Random Forest gibi modeller başka sürümlerde küçük farklarla değişebilir.
+SABIT_SURUMLER = {"numpy": "2.4.0", "scipy": "1.17.0", "pandas": "2.3.3", "scikit-learn": "1.8.0"}
+yuklu_surumler = {"numpy": numpy.__version__, "scipy": scipy.__version__,
+                  "pandas": pandas.__version__, "scikit-learn": sklearn.__version__}
+print("Paket sürümleri:", yuklu_surumler)
+farkli = {ad: s for ad, s in yuklu_surumler.items() if s != SABIT_SURUMLER[ad]}
+if farkli:
+    mesaj = (f"Sabit sürümlerden farklı paketler: {farkli}. "
+             "Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
+    if "google.colab" in sys.modules:
+        raise RuntimeError(mesaj)
+    print("Uyarı:", mesaj)
 
 if str(depo_koku) not in sys.path:
     sys.path.insert(0, str(depo_koku))

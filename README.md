@@ -101,4 +101,4 @@ Sabit RF, test: sınıflandırma F1 0,714 → süreç içi ve olay sonrası süt
 
 ## Testler ve tekrarlanabilirlik
 
-`tests/` içindeki 10 `test_*.py` dosyası sentetik veriyle, ağsız çalışır. `SEED = 42`; aynı tohumla aynı sonuç testlerde denetlenir. Sonuçlar scikit-learn 1.8.0 ile üretildi ve `requirements.txt`'te bu sürüm sabitlendi; 1.9 sürümünde Random Forest sınıflandırma skorları küçük farklarla değişir (ör. test F1 0,714 yerine 0,709).
+`tests/` içindeki 10 `test_*.py` dosyası sentetik veriyle, ağsız çalışır. `SEED = 42`; aynı tohumla aynı sonuç testlerde denetlenir. Sonuçlar numpy 2.4.0, scipy 1.17.0, pandas 2.3.3 ve scikit-learn 1.8.0 ile üretildi; bu sürümler `requirements.txt`'te sabitlendi. Başka sürümlerde Random Forest skorları küçük farklarla değişebilir. Colab'da kurulum hücresi sürüm farkı görürse durur: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.
