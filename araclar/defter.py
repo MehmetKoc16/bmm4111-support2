@@ -18,7 +18,7 @@ HUCRELER = [
 Aynı SUPPORT2 verisiyle hastanede ölüm (`hospdead`) sınıflandırması, `log1p(totcst)` regresyonu, K-Means kümelemesi, sızıntı deneyi ve ek deneyler yapılır. Bölümler: 1. Kurulum; 2. Veri yükleme ve ilk bakış; 3. Veri tanıma; 4. Görevler ve ortak özellikler; 5. Ortak bölme ve ön işleme; 6. Sınıflandırma; 7. Regresyon; 8. Kümeleme; 9. Sızıntı deneyi; 10. Ek deneyler."""),
     ("md", """## 1. Kurulum
 
-Colab'da depo klonlanır ve gerekli paket sürümleri kurulur. Yerelde defter depo kökünden açılır."""),
+Colab'da depo klonlanır ve sabit paket sürümleri kurulur. Colab numpy'yi önceden yüklediği için ilk çalıştırmada hücre durur: Çalışma zamanı > Oturumu yeniden başlat ve tümünü çalıştır. Yerelde defter depo kökünden açılır."""),
     ("code", """import os
 import subprocess
 import sys

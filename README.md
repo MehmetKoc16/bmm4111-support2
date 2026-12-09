@@ -8,7 +8,11 @@ SUPPORT2, UCI Machine Learning Repository veri kümesi 880, CC BY 4.0 lisanslıd
 
 ## Colab
 
-[Defteri Colab'da aç](https://colab.research.google.com/github/MehmetKoc16/bmm4111-support2/blob/main/odev.ipynb). Defterin tamamı 2 çekirdekte yerelde yaklaşık 12–15 dakika sürer.
+[Defteri Colab'da aç](https://colab.research.google.com/github/MehmetKoc16/bmm4111-support2/blob/main/odev.ipynb). Defterin tamamı 2 çekirdekte yerelde yaklaşık 12–15 dakika, Colab'da yaklaşık 20 dakika sürer.
+
+Colab'da çalıştırma:
+1. Çalışma zamanı > Tümünü çalıştır. Kurulum hücresi depoyu klonlar ve sabit paket sürümlerini kurar. Colab numpy'yi önceden yüklediği için ilk çalıştırmada bu hücre "Oturumu yeniden başlat" hatasıyla durur.
+2. Çalışma zamanı > Oturumu yeniden başlat ve tümünü çalıştır. Kurulan sürümler yüklenir ve defter baştan sona çalışır.
 
 ## Klasör yapısı
 
@@ -101,4 +105,4 @@ Sabit RF, test: sınıflandırma F1 0,714 → süreç içi ve olay sonrası süt
 
 ## Testler ve tekrarlanabilirlik
 
-`tests/` içindeki 10 `test_*.py` dosyası sentetik veriyle, ağsız çalışır. `SEED = 42`; aynı tohumla aynı sonuç testlerde denetlenir. Sonuçlar numpy 2.4.0, scipy 1.17.0, pandas 2.3.3 ve scikit-learn 1.8.0 ile üretildi; bu sürümler `requirements.txt`'te sabitlendi. Başka sürümlerde Random Forest skorları küçük farklarla değişebilir. Colab'da kurulum hücresi sürüm farkı görürse durur: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.
+`tests/` içindeki 10 `test_*.py` dosyası sentetik veriyle, ağsız çalışır. `SEED = 42`; aynı tohumla aynı sonuç testlerde denetlenir. Sonuçlar numpy 2.4.0, scipy 1.17.0, pandas 2.3.3 ve scikit-learn 1.8.0 ile üretildi; bu sürümler `requirements.txt`'te sabitlendi. Başka sürümlerde Random Forest skorları küçük farklarla değişebilir. Aynı sabit sürümlerle Colab'da (Linux, Python 3.13) sınıflandırma, Ridge ve kümeleme sonuçları birebir aynıdır. Regresyon Random Forest araması orada `min_samples_leaf=1` seçer: CV RMSE 0,7766 ± 0,0138, eğitim R² 0,943, test R² 0,572. Yerelde (Windows, Python 3.12) `min_samples_leaf=5` seçilir: CV RMSE 0,7771 ± 0,0140, eğitim R² 0,814, test R² 0,573. İki ayarın CV RMSE farkı 0,0005'tir ve katlar arası standart sapmanın (0,014) altındadır. Colab'da kurulum hücresi sürüm farkı görürse durur: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.
