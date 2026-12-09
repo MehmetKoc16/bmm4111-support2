@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from .veri import REG_HEDEF, SINIF_HEDEF, regresyon_hedefi, tur_ayir
+from .veri import KIMLIK, REG_HEDEF, SINIF_HEDEF, regresyon_hedefi, tur_ayir
 
 
 def eksik_tablo(df):
@@ -34,7 +34,8 @@ def aykiri_ozet(df, sutunlar):
 
 def tutarsizlik_kontrolleri(df):
     """Mevcut sütunların tutarsızlık ve kategori adetlerini raporlar."""
-    satirlar = [("Yinelenen satır (ilk kayıt hariç)", "", "", int(df.duplicated().sum()))]
+    yinelenen = df.drop(columns=KIMLIK, errors="ignore").duplicated().sum()
+    satirlar = [("Yinelenen satır (id hariç, ilk kayıt hariç)", "", "", int(yinelenen))]
 
     if REG_HEDEF in df.columns:
         maliyet = df[REG_HEDEF]

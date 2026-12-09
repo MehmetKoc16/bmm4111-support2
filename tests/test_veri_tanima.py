@@ -46,3 +46,10 @@ def test_veri_tanima_fonksiyonlari_calisir(hasta_verisi, monkeypatch):
     finally:
         plt.close("all")
     pd.testing.assert_frame_equal(hasta_verisi, once)
+
+
+def test_yinelenen_satir_sayimi_idyi_disarida_birakir():
+    """Benzersiz hasta kimliği, içeriği aynı olan kayıtların sayılmasını engellememeli."""
+    df = pd.DataFrame({"id": [100, 101], "age": [60, 60], "hospdead": [0, 0]})
+    kontroller = tutarsizlik_kontrolleri(df).set_index("kontrol")
+    assert kontroller.loc["Yinelenen satır (id hariç, ilk kayıt hariç)", "adet"] == 1

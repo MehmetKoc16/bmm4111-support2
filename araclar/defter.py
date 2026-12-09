@@ -64,7 +64,7 @@ display(df.head())"""),
 
 display(eksik_tablo(df))
 eksik_fig = eksik_orani_grafigi(df)"""),
-    ("md", """`aykiri_ozet` ve `kutu_grafigi` 1,5 × IQR kuralıyla seçili sayısal sütunları inceler. Aykırı oranının paydası ilgili sütunun dolu kayıtlarıdır. `tutarsizlik_kontrolleri` yinelenen kayıtları, maliyet ve fizyoloji kontrollerini, kategori değerlerini ve adetlerini raporlar. Bu adımlar yalnızca betimleyicidir."""),
+    ("md", """`aykiri_ozet` ve `kutu_grafigi` 1,5 × IQR kuralıyla seçili sayısal sütunları inceler. Aykırı oranının paydası ilgili sütunun dolu kayıtlarıdır. `tutarsizlik_kontrolleri` id dışındaki tüm sütunları aynı olan yinelenen kayıtları, maliyet ve fizyoloji kontrollerini, kategori değerlerini ve adetlerini raporlar. Bu adımlar yalnızca betimleyicidir."""),
     ("code", """incelenen_sutunlar = ["age", "meanbp", "hrt", "totcst"]
 display(aykiri_ozet(df, incelenen_sutunlar))
 kutu_fig = kutu_grafigi(df, incelenen_sutunlar)
@@ -308,9 +308,9 @@ print(f"Kümeleme süresi: {km_perf_counter() - km_baslangic:.1f} sn")"""),
 - Olay sonrası sütunlar (`death`, `d.time`, `slos`, `sfdm2`) tahmin anından sonra öğrenildiği için ortak X'ten çıkarılır.
 - Süreç içi sütunlar (`avtisst`, `dnr`, `dnrday`) yatış sırasında oluştuğu için tahmin anında bilinmeyebilir ve ortak X'ten çıkarılır.
 - Maliyet türevleri (`totmcst`, `charges`) gerçekleşen yatış maliyetini yansıttığı için ortak X'ten çıkarılır.
-- SUPPORT sağkalım tahminleri (`surv2m`, `surv6m`) ve hekim tahminleri (`prg2m`, `prg6m`) ortak X'te yer alır ve katkıları bu dört sütunun çıkarıldığı satırla ölçülür.
+- SUPPORT sağkalım tahminleri (`surv2m`, `surv6m`) modelin geliştirildiği Faz I hastalarını da kapsar. Bu sütunlar ve hekim tahminleri (`prg2m`, `prg6m`) ortak X'ten hem ayrı gruplar halinde hem birlikte çıkarılır.
 
-Random Forest ayarları bölüm 6 ve 7'deki değerlere sabitlenir. Her görevde aynı eğitim/test bölmesi ve ilgili bölümün CV düzeni kullanılır."""),
+Bölüm 6 ve 7'de ayarlar yalnız eğitim CV'siyle seçilip sabitlendiğinden bölüm 9'da test skorları yalnız gösterim içindir ve hiçbir seçim test skoruna göre yapılmaz. Her görevde aynı eğitim/test bölmesi ve ilgili bölümün CV düzeni kullanılır."""),
     ("code", """from time import perf_counter as sz_perf_counter
 
 from src import sizinti as sz
@@ -318,20 +318,27 @@ from src import sizinti as sz
 sz_baslangic = sz_perf_counter()
 sz_sinif_senaryolari = sz.siniflandirma_senaryolari(df)
 display(sz.siniflandirma_sizinti_tablosu(df, train_idx, test_idx, sz_sinif_senaryolari).round(4))"""),
-    ("code", """print("9.2. Regresyon senaryoları (log1p maliyet)")
-sz_reg_senaryolari = sz.regresyon_senaryolari(df)
+    ("md", """### 9.2. Regresyon senaryoları (log1p maliyet)"""),
+    ("code", """sz_reg_senaryolari = sz.regresyon_senaryolari(df)
 display(sz.regresyon_sizinti_tablosu(df, train_idx, test_idx, sz_reg_senaryolari).round(4))"""),
-    ("md", """### 9.3. `dnrday` ve `slos` eşitliği
+    ("md", """### 9.3. Tek tek sızıntı sütunu
+
+Ortak X tabanına her sızıntı sütunu tek başına eklenir. Her satırda 100 ağaçlı sabit Random Forest modelleriyle test skorları hesaplanır."""),
+    ("code", """display(sz.tek_tek_ekleme_tablosu(df, train_idx, test_idx).round(4))"""),
+    ("md", """### 9.4. `dnrday` ve `slos` eşitliği
 
 `dnrday = slos` eşleşme oranı, eksik `dnr` grubu dahil her grubun tüm satırları üzerinden hesaplanır."""),
     ("code", """display(sz.dnrday_slos_kaniti(df).round(4))"""),
-    ("md", """### 9.4. Ön işleme sızıntısı
+    ("md", """### 9.5. Ön işleme sızıntısı
 
-Ön işleme yalnız eğitim verisinde veya eğitim ve testin birleşiminde fit edilir. Her iki durumda ANN yalnız eğitimde fit edilir. Ölçekleyici ortalamaları iki fit'te de kullanılan sayısal sütunlar üzerinden karşılaştırılır."""),
-    ("code", """display(sz.on_isleme_sizintisi(df, train_idx, test_idx).round(4))"""),
-    ("md", """### 9.5. Özellik seçimi sızıntısı
+Ön işleme yalnız eğitim verisinde veya eğitim ve testin birleşiminde fit edilir. Her iki durumda MLP yalnız eğitimde fit edilir. Tek tohumdaki fark yanıltıcı olabileceği için aynı beş tohum iki durumda da kullanılır. Ölçekleyici ortalamaları ortak sayısal sütunlarda ham ölçekte ve eğitim standart sapmasına bölünerek karşılaştırılır."""),
+    ("code", """sz_ayrinti, sz_ozet = sz.on_isleme_sizintisi(df, train_idx, test_idx)
+display(sz_ayrinti.round(4))
+display(sz_ozet)
+display(sz.olcekleyici_farki(df, train_idx, test_idx).round(4))"""),
+    ("md", """### 9.6. Özellik seçimi sızıntısı
 
-Eğitim etiketleriyle eşlenen saf gürültüde `SelectKBest`, CV'den önce veya Pipeline içinde her katta fit edilir. Gürültüde doğru AUC ≈ 0,5 beklenir."""),
+Eğitim etiketleriyle eşlenen saf gürültüde `SelectKBest`, CV'den önce veya Pipeline içinde her katta fit edilir. Doğru AUC'nin 0,5'in biraz altında çıkması, beş katlı CV'deki dalgalanma ve saf gürültüde tabakalı CV'nin bilinen hafif negatif sapmasıyla açıklanır."""),
     ("code", """display(sz.secim_sizintisi(df.loc[train_idx, SINIF_HEDEF]).round(4))
 print(f"Sızıntı deneyi süresi: {sz_perf_counter() - sz_baslangic:.1f} sn")"""),
 ]
