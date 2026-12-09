@@ -1,22 +1,36 @@
-# BMM4111 · SUPPORT2
+# BMM4111 Dönem Ödevi · SUPPORT2
 
-Bu dönem ödevi, SUPPORT2 verisi üzerinde hastane mortalitesi sınıflandırması, log maliyet regresyonu ve hasta kümelemesi için ortak bir temel kurar. Defter veri tanımayı, ortak özellik seçimini ve eğitim/test ön işlemesini gösterir.
+Bu depo SUPPORT2 verisi üzerinde hastane mortalitesi sınıflandırması, yatış maliyeti regresyonu, K-Means kümelemesi, sızıntı deneyi ve ek deneyleri içeren dönem ödevini barındırır.
 
-**Veri atfı** · SUPPORT2, UCI Machine Learning Repository, veri kümesi 880, CC BY 4.0. [UCI veri kümesi ve lisans bilgisi](https://archive.ics.uci.edu/dataset/880/support2)
+## Veri
+
+SUPPORT2, UCI Machine Learning Repository veri kümesi 880, CC BY 4.0 lisanslıdır. Veri kümesi 9.105 satır × 48 sütundan oluşur. [UCI SUPPORT2 veri kümesi](https://archive.ics.uci.edu/dataset/880/support2)
+
+## Colab
+
+[Defteri Colab'da aç](https://colab.research.google.com/github/MehmetKoc16/bmm4111-support2/blob/main/odev.ipynb). Defterin tamamı 2 çekirdekte yerelde yaklaşık 12–15 dakika sürer.
 
 ## Klasör yapısı
 
-- `src/` veri yükleme, sütun grupları, bölme, ön işleme ve veri tanıma.
-- `araclar/defter.py` defterin hücre kaynağı, JSON üreticisi ve yerel çalıştırıcısı.
-- `odev.ipynb` Colab ve Jupyter için üretilmiş defter.
-- `tests/` sentetik verilerle çalışan ağsız pytest testleri.
-- `data/` yerel CSV önbelleği. `ciktilar/` yerelde üretilen figürler.
+- `src/veri.py` — Veri yükleme, sütun grupları ve temizlik.
+- `src/bolme.py` — Ortak eğitim/test bölmesi.
+- `src/on_isleme.py` — Eksik sütun eleme, doldurma, ölçekleme ve kategori kodlama.
+- `src/veri_tanima.py` — Veri tanıma tabloları ve grafikleri.
+- `src/siniflandirma.py` — Sınıflandırma modelleri, CV ve ölçütler.
+- `src/regresyon.py` — Regresyon modelleri, CV ve ölçütler.
+- `src/kumeleme.py` — K-Means ön işleme, tarama ve profil işlemleri.
+- `src/sizinti.py` — Sızıntı senaryoları ve karşılaştırmaları.
+- `src/ek_deneyler.py` — Eksiklik göstergesi ek deneyi.
+- `araclar/defter.py` — Defter hücre kaynağı, üreticisi ve yerel çalıştırıcısı.
+- `odev.ipynb` — Colab ve Jupyter defteri.
+- `tests/` — Sentetik verilerle çalışan ağsız pytest testleri.
+- `data/` ve `ciktilar/` — Gitignore'da; yerelde veri önbelleği ve çıktılar oluşur.
 
 ## Çalıştırma
 
-**Colab** · `odev.ipynb` dosyasını açıp hücreleri sırayla çalıştırın. Kurulum hücresi depoyu klonlar. CSV ilk kullanımda UCI'den indirilir.
+**Colab:** `odev.ipynb` dosyasını açıp hücreleri sırayla çalıştırın. Kurulum hücresi depoyu klonlayıp gerekli paketleri kurar; veri ilk kullanımda UCI'den indirilir.
 
-**Yerel (Python 3.12)** · Komutları depo kökünden çalıştırın. `data/support2.csv` varsa doğrudan okunur. Figürler `ciktilar/sekil_NN.png` olarak kaydedilir.
+**Yerel (Python 3.12):** Depo kökünde çalıştırın.
 
 ```sh
 pip install -r requirements.txt
@@ -24,18 +38,67 @@ python araclar/defter.py calistir
 python -m pytest -q
 ```
 
-Hücreleri `araclar/defter.py` içinde düzenledikten sonra `python araclar/defter.py yaz` ile defteri yenileyin.
+Hücre kaynağını düzenledikten sonra defteri `python araclar/defter.py yaz` komutuyla üretin.
 
-**Sınıflandırma** · En sık sınıf baseline'ı, ANN ve Random Forest için pozitif sınıf F1'i eğitimde beş katlı tabakalı CV ile ölçülür. Son değerlendirme `ciktilar/siniflandirma_sonuclar.csv` dosyasına yazılır.
+## Defter bölümleri
 
-**Regresyon** · `log1p(totcst)` hedefi için eğitim ortalaması baseline'ı, Ridge ve Random Forest, eğitimde beş katlı CV ile RMSE üzerinden değerlendirilir. Sonuçlar `ciktilar/regresyon_sonuclar.csv` dosyasına yazılır.
+| Bölüm | Konu | İçerik |
+|---|---|---|
+| 1 | Kurulum | Colab depo ve paket kurulumu; yerel yol ayarı |
+| 2 | Veri yükleme ve ilk bakış | Veri boyutu, türleri ve ilk satırlar |
+| 3 | Veri tanıma | Eksikler, aykırılar, maliyet ve tutarlılık |
+| 4 | Görevler ve ortak özellikler | Hedefler, sütun grupları ve ortak X |
+| 5 | Ortak bölme ve ön işleme | Tabakalı bölme ve eğitimde öğrenilen dönüşümler |
+| 6 | Sınıflandırma | CV, ANN ve Random Forest seçimi, test ölçütleri ve eşik ayarı |
+| 7 | Regresyon | CV, modeller, test ölçütleri ve maliyet dönüşümü |
+| 8 | Kümeleme | Ön işleme, k taraması, K-Means profilleri ve ölçütler |
+| 9 | Sızıntı deneyi | Sızıntı sütunları, ön işleme ve özellik seçimi karşılaştırmaları |
+| 10 | Ek deneyler | Eksiklik göstergesi |
 
-**Kümeleme** · Yaş, eşlik eden hastalık sayısı, günlük yaşam aktivitesi ve 3. gün fizyolojisini içeren 15 sayısal özellikle K-Means uygulanır. Ön işleme ve model yalnız eğitimde fit edilir. `k=2…8` için SSE dirseği incelenir ve varsayılan k en yüksek silüetle seçilir.
+## Deney tasarımı
 
-## Sızıntı önlemleri
+Tüm görevlerde `SEED = 42` ile `hospdead`'e göre tabakalı ortak %80/%20 bölme kullanılır. Ön işleme adımları `Pipeline` içinde yalnızca eğitim verisinde fit edilir. Model seçimi yalnızca eğitimde 5 katlı CV ile yapılır: sınıflandırmada `StratifiedKFold` ve F1, regresyonda `KFold` ve RMSE kullanılır. Test verisi yalnızca son değerlendirmede kullanılır. En fazla 2 çekirdek kullanılır.
 
-- Ortak özellik kümesinden iki hedef, kimlik, olay sonrası alanlar, yatış sırasında oluşan şüpheli alanlar ve maliyet türevleri çıkarılır.
-- Tüm görevler `hospdead` ile tabakalı ortak %80 eğitim / %20 test bölmesini kullanır. Regresyon, geçersiz maliyet kayıtlarını her parçada ayrı eler.
-- Eksik sütun eleme, doldurma, ölçekleme ve kategori kodlama yalnızca eğitimde öğrenilir. Aynı dönüşümler teste uygulanır.
+### Ortak X'ten çıkarılan sütunlar
 
-Ortak tohum `SEED = 42`.
+| Grup | Sütunlar | Gerekçe |
+|---|---|---|
+| Kimlik | `id` | Kayıt tanımlayıcısı |
+| Olay sonrası | `death`, `d.time`, `slos`, `sfdm2` | Olay veya izlem sonrası bilgiler |
+| Yatış sırasında oluşan | `avtisst`, `dnr`, `dnrday` | Yatış sürecinde oluşur; `dnrday`, DNR kararı olmayan 5.880 satırın hepsinde `slos` değerine eşittir |
+| Maliyet türevleri | `totmcst`, `charges` | Maliyetle ilişkili türetilmiş ölçüler |
+| Hedefler | `hospdead`, `totcst` | Hedef sütunlar birbirinin X'ine girmez |
+
+%40'tan fazla eksik olan `glucose`, `bun`, `urine` ve `adlp` sütunları `Pipeline` içinde atılır.
+
+## Sonuç özeti
+
+### Sınıflandırma (test, pozitif sınıf = hastanede ölüm)
+
+| Model | CV F1 | Test F1 | Test ROC AUC | Test Recall | Test Specificity |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 0,000 | 0,000 | 0,500 | 0,000 | 1,000 |
+| ANN (64,32), alpha 1e-4 | 0,644 | 0,642 | 0,893 | 0,566 | 0,931 |
+| Random Forest (balanced, depth 10, leaf 5) | 0,665 | 0,714 | 0,902 | 0,782 | 0,858 |
+
+Eşik ayarı (yalnız eğitim CV): ANN eşik 0,331 → test F1 0,682; RF eşik 0,49 → 0,721.
+
+### Regresyon (test, `log1p(totcst)`)
+
+| Model | CV RMSE | Test RMSE | Test R² | Test MAE ($) |
+|---|---:|---:|---:|---:|
+| Baseline | 1,200 | 1,160 | 0,000 | 22.570 |
+| Ridge (alpha 1) | 0,836 | 0,822 | 0,498 | 19.760 |
+| Random Forest (max_features 0,33, leaf 5) | 0,777 | 0,758 | 0,573 | 16.077 |
+
+### Kümeleme
+
+K-Means k=2 (silüet 0,103; rastgele permütasyon maks 0,058; belirgin dirsek yok); kümelerde hastanede ölüm oranı %19 ve %36 (eğitim).
+
+### Sızıntı deneyi
+
+Sabit RF, test: sınıflandırma F1 0,714 → tüm sızıntı sütunlarıyla 0,926 (AUC 0,902 → 0,992); regresyon R² 0,573 → maliyet türevleriyle 0,956. Ön işleme tüm veride fit: 5 tohumda fark F1 −0,0007 ± 0,0008. Saf gürültüde özellik seçimi CV'den önce AUC 0,571, `Pipeline` içinde 0,481.
+
+## Testler ve tekrarlanabilirlik
+
+`tests/` içindeki 10 `test_*.py` dosyası sentetik veriyle, ağsız çalışır. `SEED = 42`; aynı tohumla aynı sonuç testlerde denetlenir.

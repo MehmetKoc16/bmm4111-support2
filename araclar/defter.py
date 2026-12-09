@@ -15,10 +15,10 @@ DEPO_KOKU = Path(__file__).resolve().parents[1]
 HUCRELER = [
     ("md", """# BMM4111 Dönem Ödevi · SUPPORT2
 
-Aynı hasta verisiyle hastane mortalitesi sınıflandırılır, maliyet tahmin edilir ve hastalar kümelenir. Bu bölüm veriyi tanır, ortak özellikleri belirler ve tüm görevler için tek bir bölme hazırlar."""),
+Aynı SUPPORT2 verisiyle hastanede ölüm (`hospdead`) sınıflandırması, `log1p(totcst)` regresyonu, K-Means kümelemesi, sızıntı deneyi ve ek deneyler yapılır. Bölümler: 1. Kurulum; 2. Veri yükleme ve ilk bakış; 3. Veri tanıma; 4. Görevler ve ortak özellikler; 5. Ortak bölme ve ön işleme; 6. Sınıflandırma; 7. Regresyon; 8. Kümeleme; 9. Sızıntı deneyi; 10. Ek deneyler."""),
     ("md", """## 1. Kurulum
 
-Colab ortamında depo klonlanır. Yerelde defter depo kökünden açılır."""),
+Colab'da depo klonlanır ve gerekli paket sürümleri kurulur. Yerelde defter depo kökünden açılır."""),
     ("code", """import os
 import subprocess
 import sys
@@ -31,6 +31,12 @@ if "google.colab" in sys.modules:
     if not depo_koku.is_dir():
         subprocess.run(["git", "clone", REPO_URL, str(depo_koku)], check=True)
     os.chdir(depo_koku)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements.txt"], check=True)
+
+import sklearn
+print(f"scikit-learn sürümü: {sklearn.__version__}")
+if tuple(int(p) for p in sklearn.__version__.split(".")[:2]) < (1, 8):
+    print("Paketler güncellendi: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
 
 if str(depo_koku) not in sys.path:
     sys.path.insert(0, str(depo_koku))
