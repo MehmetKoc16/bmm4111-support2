@@ -37,8 +37,11 @@ if "google.colab" in sys.modules:
 
 import sklearn
 print(f"scikit-learn sürümü: {sklearn.__version__}")
+# Sonuçlar scikit-learn 1.8.0 ile üretildi; başka sürümde Random Forest skorları küçük farklarla değişebilir.
 if tuple(int(p) for p in sklearn.__version__.split(".")[:2]) < (1, 8):
     raise RuntimeError("scikit-learn 1.8 veya üstü gerekli: Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
+if sklearn.__version__ != "1.8.0":
+    print("Uyarı: README'deki sayılar scikit-learn 1.8.0 ile üretildi; Colab'da Çalışma zamanı > Oturumu yeniden başlat, sonra hücreleri baştan çalıştırın.")
 
 if str(depo_koku) not in sys.path:
     sys.path.insert(0, str(depo_koku))
