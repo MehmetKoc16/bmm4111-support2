@@ -391,6 +391,13 @@ Sayısal eksiklik göstergeleri, sabit Random Forest ayarlarıyla yalnız eğiti
 ek_deney_baslangic = perf_counter()
 display(ek_deneyler.eksiklik_gostergesi_deneyi(df, train_idx, cv, reg_cv))
 print(f"Eksiklik göstergesi deneyi süresi: {perf_counter() - ek_deney_baslangic:.1f} sn")"""),
+    ("md", """### 10.2. Eğitim yılı, gelir ve ırk sütunları
+
+`edu`, `income` ve `race` 3. günde bilinir ve hedefi ele vermez; bu yüzden ortak X'tedir. Katkıları, sütunlar çıkarılarak sabit Random Forest ayarlarıyla yalnız eğitim CV'sinde ölçülür. Ana modeller korunur. Regresyon RMSE değeri log1p ölçeğindedir."""),
+    ("code", """sosyal_sutun_baslangic = perf_counter()
+sosyal_sutun_tablo = ek_deneyler.sosyal_sutun_deneyi(df, train_idx, cv, reg_cv)
+display(sosyal_sutun_tablo)
+print(f"Sosyal sütun deneyi süresi: {perf_counter() - sosyal_sutun_baslangic:.1f} sn")"""),
 ]
 
 

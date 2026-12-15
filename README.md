@@ -24,7 +24,7 @@ Colab'da çalıştırma:
 - `src/regresyon.py` — Regresyon modelleri, CV ve ölçütler.
 - `src/kumeleme.py` — K-Means ön işleme, tarama ve profil işlemleri.
 - `src/sizinti.py` — Sızıntı senaryoları ve karşılaştırmaları.
-- `src/ek_deneyler.py` — Eksiklik göstergesi ek deneyi.
+- `src/ek_deneyler.py` — Eksiklik göstergesi ve sosyal sütun ek deneyleri.
 - `araclar/defter.py` — Defter hücre kaynağı, üreticisi ve yerel çalıştırıcısı.
 - `odev.ipynb` — Colab ve Jupyter defteri.
 - `tests/` — Sentetik verilerle çalışan ağsız pytest testleri.
@@ -57,7 +57,7 @@ Hücre kaynağını düzenledikten sonra defteri `python araclar/defter.py yaz` 
 | 7 | Regresyon | CV, modeller, test ölçütleri ve maliyet dönüşümü |
 | 8 | Kümeleme | Ön işleme, k taraması, K-Means profilleri ve ölçütler |
 | 9 | Sızıntı deneyi | Sızıntı sütunları, ön işleme ve özellik seçimi karşılaştırmaları |
-| 10 | Ek deneyler | Eksiklik göstergesi |
+| 10 | Ek deneyler | Eksiklik göstergesi; eğitim yılı, gelir ve ırk sütunlarının katkısı |
 
 ## Deney tasarımı
 
