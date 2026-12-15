@@ -85,10 +85,14 @@ display(df.head())"""),
 
 display(eksik_tablo(df))
 eksik_fig = eksik_orani_grafigi(df)"""),
-    ("md", """`aykiri_ozet` ve `kutu_grafigi` 1,5 × IQR kuralıyla seçili sayısal sütunları inceler. Aykırı oranının paydası ilgili sütunun dolu kayıtlarıdır. `tutarsizlik_kontrolleri` id dışındaki tüm sütunları aynı olan yinelenen kayıtları, maliyet ve fizyoloji kontrollerini, kategori değerlerini ve adetlerini raporlar. Bu adımlar yalnızca betimleyicidir."""),
-    ("code", """incelenen_sutunlar = ["age", "meanbp", "hrt", "totcst"]
-display(aykiri_ozet(df, incelenen_sutunlar))
-kutu_fig = kutu_grafigi(df, incelenen_sutunlar)
+    ("md", """`aykiri_ozet` ve `kutu_grafigi` 1,5 × IQR kuralını kullanır. Tablo, var/yok sütunları (`diabetes`, `dementia`) dışındaki tüm sayısal özellikleri ve `totcst` sütununu kapsar; grafik altı örnek sütunu gösterir. Aykırı oranının paydası ilgili sütunun dolu kayıtlarıdır. Aykırı değerler silinmez. `tutarsizlik_kontrolleri` id dışındaki tüm sütunları aynı olan yinelenen kayıtları, maliyet ve fizyoloji kontrollerini, kategori değerlerini ve adetlerini raporlar. Bu adımlar yalnızca betimleyicidir."""),
+    ("code", """from src.veri import ozellik_sutunlari, tur_ayir
+
+# Var/yok sütunlarında (0/1) IQR anlamsızdır: az görülen değerin tamamı aykırı sayılır.
+sayisal_adaylar, _ = tur_ayir(df, ozellik_sutunlari(df))
+incelenen_sutunlar = [s for s in sayisal_adaylar if df[s].nunique() > 2] + ["totcst"]
+display(aykiri_ozet(df, incelenen_sutunlar).sort_values("oran", ascending=False, ignore_index=True))
+kutu_fig = kutu_grafigi(df, ["age", "meanbp", "hrt", "bili", "crea", "totcst"])
 display(tutarsizlik_kontrolleri(df))"""),
     ("md", """`temizle`, `meanbp ≤ 0` değerlerini eksik kabul eder. Yaşayan bir hastanın ortalama tansiyonu 0 olamaz ve sıfır eksik değer kodu olabilir. Kural her satıra sabit uygulanır ve veriden öğrenilmediği için bölmeden önce uygulanabilir."""),
     ("code", """from src.veri import temizle
