@@ -47,7 +47,8 @@ def tutarsizlik_kontrolleri(df):
         ("age", "< 18 veya > 110", lambda s: s.lt(18) | s.gt(110)),
         ("temp", "< 30 veya > 45", lambda s: s.lt(30) | s.gt(45)),
         ("sod", "<= 0", lambda s: s.le(0)),
-        ("hrt", "< 0", lambda s: s.lt(0)),
+        ("hrt", "<= 0", lambda s: s.le(0)),
+        ("resp", "<= 0", lambda s: s.le(0)),
         ("meanbp", "<= 0", lambda s: s.le(0)),
     ]
     for sutun, kural, kontrol in fizyolojik_kurallar:

@@ -94,7 +94,7 @@ incelenen_sutunlar = [s for s in sayisal_adaylar if df[s].nunique() > 2] + ["tot
 display(aykiri_ozet(df, incelenen_sutunlar).sort_values("oran", ascending=False, ignore_index=True))
 kutu_fig = kutu_grafigi(df, ["age", "meanbp", "hrt", "bili", "crea", "totcst"])
 display(tutarsizlik_kontrolleri(df))"""),
-    ("md", """`temizle`, `meanbp ≤ 0` değerlerini eksik kabul eder. Yaşayan bir hastanın ortalama tansiyonu 0 olamaz ve sıfır eksik değer kodu olabilir. Kural her satıra sabit uygulanır ve veriden öğrenilmediği için bölmeden önce uygulanabilir."""),
+    ("md", """`temizle`, `meanbp ≤ 0` değerlerini eksik kabul eder. Yaşayan bir hastanın ortalama tansiyonu 0 olamaz ve sıfır eksik değer kodu olabilir. Kural her satıra sabit uygulanır ve veriden öğrenilmediği için bölmeden önce uygulanabilir. `hrt ≤ 0` ve `resp ≤ 0` kayıtları yukarıdaki tabloda yalnız raporlanır; değerleri değiştirilmez."""),
     ("code", """from src.veri import temizle
 
 df, degisen_meanbp = temizle(df)

@@ -53,3 +53,10 @@ def test_yinelenen_satir_sayimi_idyi_disarida_birakir():
     df = pd.DataFrame({"id": [100, 101], "age": [60, 60], "hospdead": [0, 0]})
     kontroller = tutarsizlik_kontrolleri(df).set_index("kontrol")
     assert kontroller.loc["Yinelenen satır (id hariç, ilk kayıt hariç)", "adet"] == 1
+
+
+def test_sifir_yasamsal_bulgular_tutarsizlik_olarak_raporlanir():
+    """Yalnız negatif değerleri aramak, 0 yazılmış nabız ve solunumu gözden kaçırır."""
+    df = pd.DataFrame({"hrt": [0, 80, None], "resp": [0, 0, 18], "meanbp": [0, 70, 90]})
+    kontroller = tutarsizlik_kontrolleri(df).set_index("sütun")
+    assert kontroller.loc[["hrt", "resp", "meanbp"], "adet"].tolist() == [1, 2, 1]
