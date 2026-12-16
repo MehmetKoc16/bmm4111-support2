@@ -25,4 +25,15 @@ def test_defter_yaz_gecerli_json(tmp_path):
         assert hucre["cell_type"] == ("markdown" if tur == "md" else "code")
         assert "".join(hucre["source"]) == kaynak
     with (DEPO_KOKU / "odev.ipynb").open(encoding="utf-8") as dosya:
-        assert json.load(dosya) == defter
+        depodaki = json.load(dosya)
+    # Depodaki defter çıktılarıyla kayıtlıdır; karşılaştırma yalnız hücre kaynağı içindir.
+    assert [(h["id"], h["cell_type"], "".join(h["source"])) for h in depodaki["cells"]] == [
+        (h["id"], h["cell_type"], "".join(h["source"])) for h in defter["cells"]]
+
+
+def test_depodaki_defter_hatasiz_calistirilmis():
+    """Depodaki defter baştan sona, sırayla ve hatasız çalıştırılmış olmalıdır."""
+    with (DEPO_KOKU / "odev.ipynb").open(encoding="utf-8") as dosya:
+        kod = [h for h in json.load(dosya)["cells"] if h["cell_type"] == "code"]
+    assert [h["execution_count"] for h in kod] == list(range(1, len(kod) + 1))
+    assert not [c for h in kod for c in h["outputs"] if c["output_type"] == "error"]

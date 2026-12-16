@@ -26,7 +26,7 @@ Colab'da çalıştırma:
 - `src/sizinti.py` — Sızıntı senaryoları ve karşılaştırmaları.
 - `src/ek_deneyler.py` — Eksiklik göstergesi, sosyal sütun ve bölme duyarlılığı ek deneyleri.
 - `araclar/defter.py` — Defter hücre kaynağı, üreticisi ve yerel çalıştırıcısı.
-- `odev.ipynb` — Colab ve Jupyter defteri.
+- `odev.ipynb` — Colab ve Jupyter defteri; yerel çalıştırmanın tablo ve grafikleri içinde kayıtlıdır.
 - `tests/` — Sentetik verilerle çalışan ağsız pytest testleri.
 - `data/` ve `ciktilar/` — Gitignore'da; yerelde veri önbelleği ve çıktılar oluşur.
 
@@ -42,7 +42,7 @@ python araclar/defter.py calistir
 python -m pytest -q
 ```
 
-Hücre kaynağını düzenledikten sonra defteri `python araclar/defter.py yaz` komutuyla üretin.
+Hücre kaynağını düzenledikten sonra defteri `python araclar/defter.py yaz` komutuyla üretin. Bu komut kayıtlı çıktıları siler; defteri Jupyter'de baştan sona çalıştırıp yeniden kaydedin.
 
 ## Defter bölümleri
 
