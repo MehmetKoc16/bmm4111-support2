@@ -402,6 +402,12 @@ print(f"Eksiklik göstergesi deneyi süresi: {perf_counter() - ek_deney_baslangi
 sosyal_sutun_tablo = ek_deneyler.sosyal_sutun_deneyi(df, train_idx, cv, reg_cv)
 display(sosyal_sutun_tablo)
 print(f"Sosyal sütun deneyi süresi: {perf_counter() - sosyal_sutun_baslangic:.1f} sn")"""),
+    ("md", """### 10.3. Bölmeye duyarlılık
+
+Ana sonuçlar tek bir bölmeye (`SEED = 42`) dayanır. Seçilmiş ANN ve Random Forest ayarları, aynı oranlı ve tabakalı 12 başka bölmede yeniden eğitilip test edilir. Ayarlar ana bölmenin eğitiminde seçildiği için bu tablo model seçiminde kullanılmaz; ana bölme değiştirilmez."""),
+    ("code", """bolme_baslangic = perf_counter()
+display(ek_deneyler.bolme_duyarliligi_deneyi(df))
+print(f"Bölme duyarlılığı deneyi süresi: {perf_counter() - bolme_baslangic:.1f} sn")"""),
 ]
 
 

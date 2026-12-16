@@ -1,9 +1,15 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from src import regresyon, siniflandirma
 from src.bolme import bol
-from src.ek_deneyler import eksiklik_gostergesi_deneyi, sosyal_sutun_deneyi
+from src.ek_deneyler import (
+    bolme_duyarliligi_deneyi,
+    eksiklik_gostergesi_deneyi,
+    sosyal_sutun_deneyi,
+)
+from src.veri import SEED
 
 
 def test_eksiklik_deneyi_gostergeli_ve_gostergesiz_cv_ozetlerini_verir(hasta_verisi):
@@ -42,3 +48,23 @@ def test_sosyal_sutun_deneyi_egitim_cv_senaryolarini_ve_test_yalitimini_korur(ha
     assert ilk["Sütunlar"].tolist() == ["Tüm sütunlar", "edu, income yok", "edu, income, race yok"]
     assert (ilk["Özellik sayısı"].iloc[0] - ilk["Özellik sayısı"]).tolist() == [0, 2, 3]
     pd.testing.assert_frame_equal(ilk, ikinci)
+
+
+def test_bolme_duyarliligi_ana_bolmeyi_ozetlerden_ayri_tutar(hasta_verisi):
+    """Ana bölme ortalamaya karışırsa karşılaştırma kendi sonucunu doğrulamış olur."""
+    once = hasta_verisi.copy()
+    ilk = bolme_duyarliligi_deneyi(hasta_verisi, tohumlar=(0, 1), hizli=True)
+
+    assert ilk.columns.tolist() == [
+        "Model", "Ana bölme test F1", "Bölme sayısı", "Test F1 (ort ± std)",
+        "Test F1 (en az)", "Test F1 (en çok)", "Test ROC AUC (ort ± std)",
+    ]
+    assert ilk["Model"].tolist() == ["ANN", "Random Forest"]
+    assert ilk["Bölme sayısı"].tolist() == [2, 2]
+    assert (ilk["Test F1 (en az)"] <= ilk["Test F1 (en çok)"]).all()
+    pd.testing.assert_frame_equal(
+        ilk, bolme_duyarliligi_deneyi(hasta_verisi, tohumlar=(0, 1), hizli=True),
+    )
+    pd.testing.assert_frame_equal(hasta_verisi, once)
+    with pytest.raises(ValueError, match="Ana bölmenin tohumu"):
+        bolme_duyarliligi_deneyi(hasta_verisi, tohumlar=(0, SEED), hizli=True)
